@@ -1,27 +1,9 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
+import { checkTicTacToeWinner as checkWinner, isTicTacToeDraw, placeTicTacToeMove } from "../../utils/gameRules";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 
-const WINNING_LINES = [
-  [0, 1, 2],
-  [3, 4, 5],
-  [6, 7, 8],
-  [0, 3, 6],
-  [1, 4, 7],
-  [2, 5, 8],
-  [0, 4, 8],
-  [2, 4, 6],
-];
-
-function checkWinner(board) {
-  for (const [a, b, c] of WINNING_LINES) {
-    if (board[a] && board[a] === board[b] && board[a] === board[c]) {
-      return { winner: board[a], line: [a, b, c] };
-    }
-  }
-  return null;
-}
 
 function minimax(board, isMax, depth, alpha, beta, difficulty) {
   const result = checkWinner(board);
@@ -80,8 +62,12 @@ export default function TicTacToe() {
   const [status, setStatus] = useState(null);
   const [winLine, setWinLine] = useState([]);
   const [wins, setWins] = useState({ X: 0, O: 0, D: 0 });
+  const aiTimeout = useRef(null);
+  useEffect(() => () => { if (aiTimeout.current !== null) clearTimeout(aiTimeout.current); }, []);
 
   const resetBoard = useCallback(() => {
+    if (aiTimeout.current !== null) clearTimeout(aiTimeout.current);
+    aiTimeout.current = null;
     setBoard(Array(9).fill(null));
     setIsXTurn(true);
     setStatus(null);
@@ -90,10 +76,10 @@ export default function TicTacToe() {
 
   const handleClick = useCallback(
     (idx) => {
-      if (status || board[idx]) return;
-      const newBoard = [...board];
+      if (status) return;
       const player = isXTurn ? "X" : "O";
-      newBoard[idx] = player;
+      const newBoard = placeTicTacToeMove(board, idx, player);
+      if (newBoard === board) return;
       const result = checkWinner(newBoard);
 
       if (result) {
@@ -107,7 +93,7 @@ export default function TicTacToe() {
         setBoard(newBoard);
         return;
       }
-      if (newBoard.every(Boolean)) {
+      if (isTicTacToeDraw(newBoard)) {
         setStatus("Draw!");
         setWins((w) => ({ ...w, D: w.D + 1 }));
         setBoard(newBoard);
@@ -118,7 +104,7 @@ export default function TicTacToe() {
       setIsXTurn((prev) => !prev);
 
       if (mode === "ai" && isXTurn) {
-        setTimeout(() => {
+        aiTimeout.current = setTimeout(() => {
           const aiMove = getBestMove([...newBoard], difficulty);
           const aiBoard = [...newBoard];
           aiBoard[aiMove] = "O";

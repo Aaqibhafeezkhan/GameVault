@@ -4,9 +4,11 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { gamesData } from "../../data/gamesData";
 import { getStoredBest } from "../../utils/bestScore";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 
 const CATEGORIES = [
   "All",
+  "Favorites",
   "Arcade",
   "Puzzle",
   "Card",
@@ -23,16 +25,20 @@ const DIFFICULTY_COLORS = {
 export default function HomePage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
+  const [recentlyPlayed] = useLocalStorage("gv_recent_games", []);
+  const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
+  const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
 
   const filtered = useMemo(() => {
     return gamesData.filter((g) => {
-      const matchCat = category === "All" || g.category === category;
+      const matchCat = category === "All" || (category === "Favorites" ? favoriteSlugs.includes(g.slug) : g.category === category);
       const matchSearch =
         g.title.toLowerCase().includes(search.toLowerCase()) ||
         g.description.toLowerCase().includes(search.toLowerCase());
       return matchCat && matchSearch;
     });
-  }, [search, category]);
+  }, [search, category, favoriteSlugs.join("|")]);
 
   return (
     <SPage>
@@ -80,38 +86,48 @@ export default function HomePage() {
         <SResultCount>
           {filtered.length} game{filtered.length !== 1 ? "s" : ""}
         </SResultCount>
-        {search && <SClear onClick={() => setSearch("")}>Clear search</SClear>}
+        {(search || category !== "All") && <SClear onClick={() => { setSearch(""); setCategory("All"); }}>Reset filters</SClear>}
       </SResultsBar>
+
+      {recentGames.length > 0 && (
+        <SRecentSection aria-label="Recently played games">
+          <SRecentHeading>Recently played</SRecentHeading>
+          <SRecentList>{recentGames.map(game => <SRecentLink key={game.slug} to={'/game/' + game.slug}>{game.title}</SRecentLink>)}</SRecentList>
+        </SRecentSection>
+      )}
 
       <SGrid>
         {filtered.map((game) => {
           const catColor =
             theme.categories[game.category] || theme.colors.accent;
           const best = getStoredBest(game.title);
+          const isFavorite = favoriteSlugs.includes(game.slug);
           return (
-            <SCard
-              key={game.slug}
-              as={Link}
-              to={`/game/${game.slug}`}
-              $color={catColor}
-            >
-              <SCardTop>
-                <SCardTitle>{game.title}</SCardTitle>
-                <SDiffBadge $diff={game.difficulty}>
-                  {game.difficulty}
-                </SDiffBadge>
-              </SCardTop>
-              <SCardDesc>{game.description}</SCardDesc>
-              <SCardBottom>
-                <SCategoryTag $color={catColor}>{game.category}</SCategoryTag>
-                <SPlayHint>Play <span aria-hidden="true">→</span></SPlayHint>
-                {best > 0 && <SBestScore>BEST {best}</SBestScore>}
-              </SCardBottom>
-            </SCard>
-          );
+            <SCard key={game.slug} $color={catColor}>
+              <SCardLink to={'/game/' + game.slug} aria-label={'Play ' + game.title}>
+                <SCardTop>
+                  <SCardTitle>{game.title}</SCardTitle>
+                  <SDiffBadge $diff={game.difficulty}>{game.difficulty}</SDiffBadge>
+                </SCardTop>
+                <SCardDesc>{game.description}</SCardDesc>
+                <SCardBottom>
+                  <SCategoryTag $color={catColor}>{game.category}</SCategoryTag>
+                  <SPlayHint>Play <span aria-hidden="true">→</span></SPlayHint>
+                  {best > 0 && <SBestScore>BEST {best}</SBestScore>}
+                </SCardBottom>
+              </SCardLink>
+              <SFavoriteButton type="button"
+                aria-label={isFavorite ? 'Remove ' + game.title + ' from favorites' : 'Add ' + game.title + ' to favorites'}
+                aria-pressed={isFavorite}
+                onClick={() => setFavorites(previous => {
+                  const current = Array.isArray(previous) ? previous : [];
+                  return current.includes(game.slug) ? current.filter(slug => slug !== game.slug) : [...current, game.slug];
+                })}
+              >{isFavorite ? '★' : '☆'}</SFavoriteButton>
+            </SCard>);
         })}
       </SGrid>
-      {filtered.length === 0 && <SEmpty>No games match your search.</SEmpty>}
+      {filtered.length === 0 && <SEmpty><p>No games match these filters.</p><SClear onClick={() => { setSearch(""); setCategory("All"); }}>Clear filters</SClear></SEmpty>}
     </SPage>
   );
 }
@@ -265,6 +281,7 @@ const SFilterBtn = styled.button`
     outline: 2px solid ${(props) => props.$color || theme.colors.accent};
     outline-offset: 2px;
   }
+  @media (max-width: 420px) { padding: 12px; min-height: 150px; }
 `;
 
 const SResultsBar = styled.div`
@@ -345,6 +362,25 @@ const SCard = styled.article`
   }
 `;
 
+const SCardLink = styled(Link)`
+  display: flex; flex: 1; min-width: 0; flex-direction: column; gap: ${theme.space[3]}px; text-decoration: none;
+  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 3px; border-radius: ${theme.radius.sm}; }
+`;
+const SFavoriteButton = styled.button`
+  position: absolute; top: ${theme.space[3]}px; right: ${theme.space[3]}px; z-index: 1;
+  width: 34px; height: 34px; border: 1px solid ${theme.colors.border}; border-radius: 50%;
+  background: ${theme.colors.surface}; color: ${theme.colors.accent}; font-size: 1.1rem;
+  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; }
+`;
+const SRecentSection = styled.section`margin: 0 0 ${theme.space[4]}px;`;
+const SRecentHeading = styled.h2`font-family: ${theme.font.display}; font-size: 1rem; margin-bottom: ${theme.space[2]}px; color: ${theme.colors.text};`;
+const SRecentList = styled.div`display: flex; gap: ${theme.space[2]}px; overflow-x: auto; padding-bottom: 4px;`;
+const SRecentLink = styled(Link)`
+  flex: 0 0 auto; padding: 8px 12px; border: 1px solid ${theme.colors.border}; border-radius: 999px;
+  background: ${theme.colors.surface}; color: ${theme.colors.textMuted}; font-size: .78rem;
+  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; }
+`;
+
 const SCardTop = styled.div`
   display: flex;
   align-items: flex-start;
@@ -353,6 +389,7 @@ const SCardTop = styled.div`
 `;
 
 const SCardTitle = styled.h2`
+  padding-right: 2.2rem;
   font-family: ${theme.font.display};
   font-weight: 650;
   font-size: 1.05rem;

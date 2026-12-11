@@ -2,6 +2,7 @@ import { useState, useCallback } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
+import { createMinesweeperBoard } from "../../utils/gameRules";
 
 const SIZES = {
   Easy: { rows: 9, cols: 9, mines: 10 },
@@ -9,51 +10,7 @@ const SIZES = {
   Hard: { rows: 9, cols: 30, mines: 56 },
 };
 
-function createBoard(rows, cols, mines, firstR, firstC) {
-  const safe = new Set();
-  for (let dr = -1; dr <= 1; dr++)
-    for (let dc = -1; dc <= 1; dc++) safe.add(`${firstR + dr},${firstC + dc}`);
-  const cells = Array.from({ length: rows }, (_, r) =>
-    Array.from({ length: cols }, (_, c) => ({
-      r,
-      c,
-      mine: false,
-      revealed: false,
-      flagged: false,
-      adj: 0,
-    })),
-  );
-  let placed = 0;
-  while (placed < mines) {
-    const r = Math.floor(Math.random() * rows),
-      c = Math.floor(Math.random() * cols);
-    if (!cells[r][c].mine && !safe.has(`${r},${c}`)) {
-      cells[r][c].mine = true;
-      placed++;
-    }
-  }
-  for (let r = 0; r < rows; r++)
-    for (let c = 0; c < cols; c++) {
-      if (!cells[r][c].mine) {
-        let adj = 0;
-        for (let dr = -1; dr <= 1; dr++)
-          for (let dc = -1; dc <= 1; dc++) {
-            const nr = r + dr,
-              nc = c + dc;
-            if (
-              nr >= 0 &&
-              nr < rows &&
-              nc >= 0 &&
-              nc < cols &&
-              cells[nr][nc].mine
-            )
-              adj++;
-          }
-        cells[r][c].adj = adj;
-      }
-    }
-  return cells;
-}
+const createBoard = createMinesweeperBoard;
 
 function floodReveal(cells, r, c, rows, cols) {
   const visited = new Set();

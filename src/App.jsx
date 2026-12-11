@@ -1,4 +1,4 @@
-import { Suspense, lazy, createContext, useMemo } from "react";
+import { Suspense, lazy, createContext, useMemo, useEffect } from "react";
 import { HashRouter, Routes, Route } from "react-router-dom";
 import { ThemeProvider } from "styled-components";
 import { lightTheme, darkTheme } from "./styles/theme";
@@ -71,15 +71,33 @@ const GameComponents = {
 
 function GameRoute({ game }) {
   const Component = GameComponents[game.slug];
-  if (!Component) return null;
+  const [recentGames, setRecentGames] = useLocalStorage("gv_recent_games", []);
+  useEffect(() => {
+    setRecentGames(previous => [
+      { slug: game.slug, playedAt: Date.now() },
+      ...(Array.isArray(previous) ? previous.filter(item => item && item.slug !== game.slug) : [])
+    ].slice(0, 8));
+  }, [game.slug, setRecentGames]);
+  if (!Component) return <UnknownGameRoute />;
   return (
-    <GameShell key={game.slug} title={game.title}>
+    <GameShell key={game.slug} title={game.title} instructions={game.instructions}>
       <Suspense fallback={<SuspenseFallback />}>
         <Component />
       </Suspense>
     </GameShell>
   );
 }
+
+function UnknownGameRoute() {
+  return (
+    <main style={{ maxWidth: 640, margin: "4rem auto", padding: "1.5rem", textAlign: "center" }}>
+      <h1>Game not found</h1>
+      <p style={{ margin: "1rem 0" }}>This game is not in the current catalog.</p>
+      <a href="#/" style={{ color: "#6558d3", textDecoration: "underline" }}>Back to game catalog</a>
+    </main>
+  );
+}
+
 
 function SuspenseFallback() {
   return (
@@ -128,6 +146,8 @@ export default function App() {
                 element={<GameRoute game={game} />}
               />
             ))}
+            <Route path="/game/:slug" element={<UnknownGameRoute />} />
+            <Route path="/game/:slug" element={<UnknownGameRoute />} />
           </Routes>
         </HashRouter>
       </ThemeProvider>

@@ -3,6 +3,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useGameLoop } from "../../hooks/useGameLoop";
+import { isReverseDirection } from "../../utils/gameRules";
 
 const CANVAS_WIDTH = 480;
 const CANVAS_HEIGHT = 480;
@@ -129,7 +130,7 @@ function handleInput(e, state) {
   };
   const newDir = dirs[e.key];
   if (!newDir) return;
-  if (newDir.x === -state.dir.x || newDir.y === -state.dir.y) return;
+  if (isReverseDirection(state.nextDir, newDir)) return;
   state.nextDir = newDir;
 }
 
@@ -214,8 +215,23 @@ export default function Snake() {
     );
   }
 
+  const changeDirection = direction => {
+    if (!stateRef.current || !stateRef.current.alive || paused) return;
+    handleInput({ key: direction }, stateRef.current);
+  };
+
   return (
-    <SCanvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} />
+    <SGameControls>
+      <SCanvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} aria-label="Snake game board" />
+      <SControlPad aria-label="Touch controls">
+        <SControlSpacer />
+        <SControlButton type="button" aria-label="Move up" onClick={() => changeDirection("ArrowUp")}>↑</SControlButton>
+        <SControlSpacer />
+        <SControlButton type="button" aria-label="Move left" onClick={() => changeDirection("ArrowLeft")}>←</SControlButton>
+        <SControlButton type="button" aria-label="Move down" onClick={() => changeDirection("ArrowDown")}>↓</SControlButton>
+        <SControlButton type="button" aria-label="Move right" onClick={() => changeDirection("ArrowRight")}>→</SControlButton>
+      </SControlPad>
+    </SGameControls>
   );
 }
 
@@ -258,7 +274,34 @@ const SDiffBtn = styled.button`
   }
 `;
 
+const SGameControls = styled.div`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: ${theme.space[3]}px;
+  width: 100%;
+`;
+const SControlPad = styled.div`
+  display: grid;
+  grid-template-columns: repeat(3, 48px);
+  grid-template-rows: repeat(2, 44px);
+  gap: 6px;
+  @media (min-width: 700px) { display: none; }
+`;
+const SControlSpacer = styled.span`display: block;`;
+const SControlButton = styled.button`
+  border: 1px solid ${theme.colors.border};
+  border-radius: ${theme.radius.sm};
+  background: ${theme.colors.surface};
+  color: ${theme.colors.text};
+  font-size: 1.2rem;
+  font-weight: 700;
+  touch-action: manipulation;
+`;
 const SCanvas = styled.canvas`
+  width: min(480px, 92vw);
+  height: auto;
+  aspect-ratio: 1;
   border: 1px solid ${theme.colors.border};
   border-radius: ${theme.radius.md};
   touch-action: none;
