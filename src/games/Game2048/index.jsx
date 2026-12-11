@@ -2,6 +2,7 @@ import { useState, useCallback, useEffect } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
+import { slide2048Row } from "../../utils/gameRules";
 
 const BOARD_SIZE = 4;
 const WIN_TILE = 2048;
@@ -25,20 +26,6 @@ function addRandom(board) {
   board[r][c] = Math.random() < 0.9 ? 2 : 4;
 }
 
-function slideRow(row) {
-  const filtered = row.filter((x) => x !== 0);
-  let gained = 0;
-  for (let i = 0; i < filtered.length - 1; i++) {
-    if (filtered[i] === filtered[i + 1]) {
-      filtered[i] *= 2;
-      gained += filtered[i];
-      filtered[i + 1] = 0;
-    }
-  }
-  const merged = filtered.filter((x) => x !== 0);
-  while (merged.length < BOARD_SIZE) merged.push(0);
-  return { row: merged, gained };
-}
 
 function move(board, dir) {
   let newBoard = board.map((r) => [...r]);
@@ -60,7 +47,7 @@ function move(board, dir) {
 
   newBoard = transform(newBoard);
   for (let r = 0; r < BOARD_SIZE; r++) {
-    const { row, gained } = slideRow(newBoard[r]);
+    const { row, gained } = slide2048Row(newBoard[r]);
     if (row.join() !== newBoard[r].join()) changed = true;
     newBoard[r] = row;
     totalGained += gained;

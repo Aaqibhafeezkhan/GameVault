@@ -86,6 +86,16 @@ const GlobalStyle = createGlobalStyle`
     background: rgba(101, 88, 211, 0.18);
     color: ${(p) => p.theme.colors.text};
   }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      scroll-behavior: auto !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 `;
 
 export default GlobalStyle;

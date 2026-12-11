@@ -5,6 +5,7 @@ export const gamesData = [
     category: "Strategy",
     difficulty: "Easy",
     description: "Classic 3x3 grid game against an unbeatable AI or a friend.",
+    instructions: "Choose an empty square. Make three marks in a row, column or diagonal.",
   },
   {
     slug: "rock-paper-scissors",
@@ -19,6 +20,7 @@ export const gamesData = [
     category: "Arcade",
     difficulty: "Medium",
     description: "Grid-based snake — eat food, grow longer, avoid your tail.",
+    instructions: "Move with arrow keys or W, A, S and D. On touch screens, swipe the board or use the on-screen directional pad. Avoid walls and your own tail.",
   },
   {
     slug: "memory-game",
@@ -26,6 +28,7 @@ export const gamesData = [
     category: "Puzzle",
     difficulty: "Medium",
     description: "Flip and match pairs in a timed concentration grid.",
+    instructions: "Reveal two cards per turn. Matching pairs stay face up; mismatched cards turn back over. Find every pair.",
   },
   {
     slug: "whack-a-mole",
@@ -54,6 +57,7 @@ export const gamesData = [
     category: "Puzzle",
     difficulty: "Medium",
     description: "Slide tiles to merge them and reach the 2048 tile.",
+    instructions: "Use arrow keys or swipe the board. Equal adjacent tiles merge once per move. Reach the 2048 tile.",
   },
   {
     slug: "breakout",
@@ -309,6 +313,7 @@ export const gamesData = [
     category: "Puzzle",
     difficulty: "Hard",
     description: "Reveal safe cells without triggering a hidden mine.",
+    instructions: "Reveal safe cells. Numbers show adjacent mines. Right-click or use the context menu to flag a cell. The first reveal is protected.",
   },
   {
     slug: "checkers",

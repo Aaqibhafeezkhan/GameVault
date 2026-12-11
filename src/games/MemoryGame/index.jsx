@@ -1,4 +1,5 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
+import { canFlipMemoryCard } from "../../utils/gameRules";
 import styled, { keyframes } from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
@@ -50,9 +51,15 @@ export default function MemoryGame() {
   const [matches, setMatches] = useState(0);
   const [locked, setLocked] = useState(false);
   const { setScore, setGameOver } = useGameShell();
+  const pendingTimeout = useRef(null);
+  useEffect(() => () => {
+    if (pendingTimeout.current !== null) clearTimeout(pendingTimeout.current);
+  }, []);
 
   const start = useCallback(
     (size) => {
+      if (pendingTimeout.current !== null) clearTimeout(pendingTimeout.current);
+      pendingTimeout.current = null;
       setGridSize(size);
       setCards(buildDeck(size));
       setFlipped([]);
@@ -66,7 +73,7 @@ export default function MemoryGame() {
 
   const handleFlip = useCallback(
     (idx) => {
-      if (locked || cards[idx].flipped || cards[idx].matched) return;
+      if (!canFlipMemoryCard(cards[idx], locked)) return;
       const newCards = cards.map((c, i) =>
         i === idx ? { ...c, flipped: true } : c,
       );
@@ -79,7 +86,7 @@ export default function MemoryGame() {
         setMoves((m) => m + 1);
         const [a, b] = newFlipped;
         if (newCards[a].sym === newCards[b].sym) {
-          setTimeout(() => {
+          pendingTimeout.current = setTimeout(() => {
             setCards((prev) =>
               prev.map((c, i) =>
                 i === a || i === b ? { ...c, matched: true } : c,

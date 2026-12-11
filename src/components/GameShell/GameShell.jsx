@@ -15,7 +15,7 @@ const MODAL_OVERLAY_Z = 200;
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-export default function GameShell({ title, children }) {
+export default function GameShell({ title, children, instructions }) {
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -47,6 +47,19 @@ export default function GameShell({ title, children }) {
     setGameOver(false);
     setPaused(false);
   }, []);
+
+  useEffect(() => {
+    const handlePauseShortcut = event => {
+      if (event.key.toLowerCase() !== "p" || gameOver) return;
+      const target = event.target;
+      const tagName = target?.tagName?.toUpperCase();
+      if (target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(tagName)) return;
+      event.preventDefault();
+      setPaused(value => !value);
+    };
+    window.addEventListener("keydown", handlePauseShortcut);
+    return () => window.removeEventListener("keydown", handlePauseShortcut);
+  }, [gameOver]);
 
   useEffect(() => {
     if (!modalOpen) return undefined;
@@ -127,6 +140,7 @@ export default function GameShell({ title, children }) {
                 {soundEnabled ? "🔊" : "🔇"}
               </SIconBtn>
               <SIconBtn
+                ref={pauseButtonRef}
                 type="button"
                 title={paused ? "Resume" : "Pause"}
                 aria-label={paused ? "Resume game" : "Pause game"}
@@ -149,6 +163,13 @@ export default function GameShell({ title, children }) {
               </SBackBtn>
             </SControls>
           </STopBar>
+          {instructions && (
+            <SInstructionDetails>
+              <summary>How to play</summary>
+              <p>{instructions}</p>
+              <small>Press P to pause or resume while the game area is active.</small>
+            </SInstructionDetails>
+          )}
           <SContent>{children}</SContent>
         </SBackground>
 
@@ -198,6 +219,17 @@ export default function GameShell({ title, children }) {
     </GameShellContext.Provider>
   );
 }
+
+const SInstructionDetails = styled.details`
+  max-width: 900px;
+  margin: 12px auto 0;
+  padding: 0 16px;
+  color: ${theme.colors.textMuted};
+  font-size: .82rem;
+  summary { cursor: pointer; font-weight: 650; color: ${theme.colors.accent}; }
+  p { margin-top: 8px; line-height: 1.55; }
+  small { display: block; margin-top: 6px; opacity: .8; }
+`;
 
 const SShell = styled.div`
   display: flex;
