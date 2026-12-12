@@ -2,8 +2,7 @@ import { createContext, useContext, useState, useCallback, useEffect, useRef } f
 import { Link } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
-import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { bestScoreKey, toSafeBest } from "../../utils/bestScore";
+import { getStoredBest, recordBestScore } from "../../utils/bestScore";
 
 const GameShellContext = createContext(null);
 
@@ -20,8 +19,7 @@ export default function GameShell({ title, children, instructions }) {
   const [gameOver, setGameOver] = useState(false);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(true);
-  const [storedBest, setBest] = useLocalStorage(bestScoreKey(title), 0);
-  const best = toSafeBest(storedBest);
+  const [best, setBest] = useState(() => getStoredBest(title));
   const modalOpen = paused || gameOver;
   const modalRef = useRef(null);
   const pauseButtonRef = useRef(null);
@@ -31,9 +29,12 @@ export default function GameShell({ title, children, instructions }) {
     (val) => {
       const newScore = typeof val === "function" ? val(score) : val;
       setScore(newScore);
-      if (newScore > best) setBest(newScore);
+      if (newScore > best) {
+        const candidate = recordBestScore(title, newScore);
+        setBest((previous) => Math.max(previous, candidate));
+      }
     },
-    [score, best, setBest],
+    [score, best, title],
   );
 
   const handleSetGameOver = useCallback((val) => {

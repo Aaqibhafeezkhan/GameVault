@@ -10,11 +10,33 @@ export function toSafeBest(value) {
   return typeof num === "number" && Number.isFinite(num) && num >= 0 ? num : 0;
 }
 
-export function getStoredBest(title) {
+function readBest(store, key) {
+  const raw = store.getItem(key);
   try {
-    const raw = window.localStorage.getItem(bestScoreKey(title));
     return raw === null ? 0 : toSafeBest(JSON.parse(raw));
   } catch {
     return 0;
   }
+}
+
+export function getStoredBest(title, storage) {
+  try {
+    return readBest(storage ?? window.localStorage, bestScoreKey(title));
+  } catch {
+    return 0;
+  }
+}
+
+export function recordBestScore(title, score, storage) {
+  const candidate = toSafeBest(score);
+  try {
+    const store = storage ?? window.localStorage;
+    const key = bestScoreKey(title);
+    const record = readBest(store, key);
+    if (candidate <= record) return record;
+    store.setItem(key, JSON.stringify(candidate));
+  } catch {
+    // Keep the in-memory score if storage is unavailable.
+  }
+  return candidate;
 }
