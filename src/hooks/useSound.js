@@ -1,6 +1,9 @@
 import { useRef, useCallback } from "react";
+import { useGameShell } from "../components/GameShell/GameShell";
 
-export function useSound(enabled) {
+export function useSound(enabled = true) {
+  const { soundEnabled: shellSoundEnabled = true } = useGameShell() ?? {};
+  const isEnabled = Boolean(enabled && shellSoundEnabled);
   const ctxRef = useRef(null);
 
   const getCtx = useCallback(() => {
@@ -12,7 +15,7 @@ export function useSound(enabled) {
 
   const playTone = useCallback(
     (frequency, duration, type = "sine") => {
-      if (!enabled) return;
+      if (!isEnabled) return;
       try {
         const ctx = getCtx();
         const osc = ctx.createOscillator();
@@ -30,7 +33,7 @@ export function useSound(enabled) {
         osc.stop(ctx.currentTime + duration);
       } catch {}
     },
-    [enabled, getCtx],
+    [isEnabled, getCtx],
   );
 
   const playSuccess = useCallback(() => {
