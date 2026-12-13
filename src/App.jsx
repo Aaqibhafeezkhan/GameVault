@@ -150,7 +150,6 @@ export default function App() {
               />
             ))}
             <Route path="/game/:slug" element={<UnknownGameRoute />} />
-            <Route path="/game/:slug" element={<UnknownGameRoute />} />
           </Routes>
         </HashRouter>
       </ThemeProvider>
