@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 
 export function useTimer(countDown = false, initialSeconds = 0) {
   const [elapsed, setElapsed] = useState(initialSeconds);
@@ -37,6 +37,16 @@ export function useTimer(countDown = false, initialSeconds = 0) {
     },
     [initialSeconds],
   );
+
+  // Stop a running timer when the component using this hook unmounts.
+  // Safe when the timer was never started or was already stopped:
+  // clearInterval(null) is a no-op and intervalRef is already null.
+  useEffect(() => {
+    return () => {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    };
+  }, []);
 
   return { elapsed, start, stop, reset };
 }
