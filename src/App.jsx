@@ -6,6 +6,7 @@ import GlobalStyle from "./styles/GlobalStyle";
 import Navbar from "./components/Navbar/Navbar";
 import HomePage from "./components/HomePage/HomePage";
 import GameShell from "./components/GameShell/GameShell";
+import GameErrorBoundary from "./components/GameShell/GameErrorBoundary";
 import { gamesData } from "./data/gamesData";
 import { useLocalStorage } from "./hooks/useLocalStorage";
 
@@ -81,9 +82,11 @@ function GameRoute({ game }) {
   if (!Component) return <UnknownGameRoute />;
   return (
     <GameShell key={game.slug} title={game.title} instructions={game.instructions}>
-      <Suspense fallback={<SuspenseFallback />}>
-        <Component />
-      </Suspense>
+      <GameErrorBoundary gameTitle={game.title}>
+        <Suspense fallback={<SuspenseFallback />}>
+          <Component />
+        </Suspense>
+      </GameErrorBoundary>
     </GameShell>
   );
 }

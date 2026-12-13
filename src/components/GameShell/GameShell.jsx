@@ -1,7 +1,8 @@
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
+import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore } from "../../utils/bestScore";
 
 const GameShellContext = createContext(null);
@@ -18,9 +19,14 @@ export default function GameShell({ title, children, instructions }) {
   const [score, setScore] = useState(0);
   const [gameOver, setGameOver] = useState(false);
   const [paused, setPaused] = useState(false);
-  const [soundEnabled, setSoundEnabled] = useState(true);
+  const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
+  const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
+  const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const pendingNavigationRef = useRef(null);
+  const autoPausedRef = useRef(false);
+  const navigate = useNavigate();
   const [best, setBest] = useState(() => getStoredBest(title));
-  const modalOpen = paused || gameOver;
+  const modalOpen = paused || gameOver || confirmExitOpen;
   const modalRef = useRef(null);
   const pauseButtonRef = useRef(null);
   const returnFocusRef = useRef(null);
@@ -63,6 +69,62 @@ export default function GameShell({ title, children, instructions }) {
   }, [gameOver]);
 
   useEffect(() => {
+    if (!pauseOnFocusLoss) return undefined;
+
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (!paused && !gameOver) {
+          autoPausedRef.current = true;
+          setPaused(true);
+        }
+        return;
+      }
+
+      if (autoPausedRef.current) {
+        autoPausedRef.current = false;
+        setPaused(false);
+      }
+    };
+
+    document.addEventListener("visibilitychange", handleVisibilityChange);
+    return () => document.removeEventListener("visibilitychange", handleVisibilityChange);
+  }, [paused, gameOver, pauseOnFocusLoss]);
+
+  useEffect(() => {
+    const handleNavigationClick = event => {
+      if (
+        event.defaultPrevented ||
+        event.button !== 0 ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        gameOver
+      ) return;
+
+      const anchor = event.composedPath().find(
+        element => element instanceof HTMLAnchorElement && element.getAttribute("href")
+      );
+      if (!anchor || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
+
+      const href = anchor.getAttribute("href");
+      if (!href.startsWith("#/")) return;
+
+      const currentPath = window.location.hash.slice(1) || "/";
+      const nextPath = href.slice(1);
+      if (nextPath === currentPath) return;
+
+      event.preventDefault();
+      event.stopPropagation();
+      pendingNavigationRef.current = nextPath;
+      setConfirmExitOpen(true);
+    };
+
+    document.addEventListener("click", handleNavigationClick, true);
+    return () => document.removeEventListener("click", handleNavigationClick, true);
+  }, [gameOver]);
+
+  useEffect(() => {
     if (!modalOpen) return undefined;
 
     returnFocusRef.current = document.activeElement;
@@ -71,6 +133,12 @@ export default function GameShell({ title, children, instructions }) {
     (focusable[0] ?? modal)?.focus();
 
     const handleKeyDown = (event) => {
+      if (event.key === "Escape" && confirmExitOpen) {
+        event.preventDefault();
+        pendingNavigationRef.current = null;
+        setConfirmExitOpen(false);
+        return;
+      }
       if (event.key !== "Tab" || !modalRef.current) return;
 
       const items = Array.from(
@@ -101,7 +169,14 @@ export default function GameShell({ title, children, instructions }) {
       const target = returnFocusRef.current;
       if (target instanceof HTMLElement && target.isConnected) target.focus();
     };
-  }, [modalOpen]);
+  }, [modalOpen, confirmExitOpen]);
+
+  const confirmExit = useCallback(() => {
+    const destination = pendingNavigationRef.current;
+    pendingNavigationRef.current = null;
+    setConfirmExitOpen(false);
+    if (destination) navigate(destination);
+  }, [navigate]);
 
   const ctx = {
     score,
@@ -111,7 +186,7 @@ export default function GameShell({ title, children, instructions }) {
     setGameOver: handleSetGameOver,
     paused,
     setPaused,
-    soundEnabled,
+    soundEnabled: Boolean(soundEnabled),
   };
 
   return (
@@ -139,6 +214,15 @@ export default function GameShell({ title, children, instructions }) {
                 onClick={() => setSoundEnabled((enabled) => !enabled)}
               >
                 {soundEnabled ? "🔊" : "🔇"}
+              </SIconBtn>
+              <SIconBtn
+                type="button"
+                title={pauseOnFocusLoss ? "Disable pause when tab is hidden" : "Enable pause when tab is hidden"}
+                aria-label="Pause game when tab is hidden"
+                aria-pressed={pauseOnFocusLoss}
+                onClick={() => setPauseOnFocusLoss(value => !value)}
+              >
+                {pauseOnFocusLoss ? "◉" : "◎"}
               </SIconBtn>
               <SIconBtn
                 ref={pauseButtonRef}
@@ -197,6 +281,22 @@ export default function GameShell({ title, children, instructions }) {
                     </SModalBtn>
                     <SModalBtn as={Link} to="/" $secondary>
                       Games
+                    </SModalBtn>
+                  </SModalActions>
+                </>
+              ) : confirmExitOpen ? (
+                <>
+                  <SPausedTitle id="game-shell-dialog-title">Leave this game?</SPausedTitle>
+                  <SPausedText>Your current game session may be lost.</SPausedText>
+                  <SModalActions>
+                    <SModalBtn type="button" $secondary onClick={() => {
+                      pendingNavigationRef.current = null;
+                      setConfirmExitOpen(false);
+                    }}>
+                      Stay
+                    </SModalBtn>
+                    <SModalBtn type="button" onClick={confirmExit}>
+                      Leave game
                     </SModalBtn>
                   </SModalActions>
                 </>
