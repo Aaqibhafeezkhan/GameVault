@@ -281,7 +281,10 @@ const SFilterBtn = styled.button`
     outline: 2px solid ${(props) => props.$color || theme.colors.accent};
     outline-offset: 2px;
   }
-  @media (max-width: 420px) { padding: 12px; min-height: 150px; }
+  @media (max-width: 420px), (pointer: coarse) {
+    min-height: 44px;
+    min-width: 44px;
+  }
 `;
 
 const SResultsBar = styled.div`
