@@ -4,7 +4,7 @@ import { theme } from "../../styles/theme";
 import { gamesData } from "../../data/gamesData";
 
 const VAULT_LABEL = "GAMEVAULT";
-const GAMES_COUNT = "50 GAMES";
+const GAMES_COUNT = `${gamesData.length} GAMES`;
 
 export default function Navbar() {
   const location = useLocation();
