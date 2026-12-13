@@ -20,3 +20,8 @@ test('unknown game paths render an explicit fallback', async () => {
   assert.match(source, /path="\/game\/:slug"/);
   assert.match(source, /Game not found/);
 });
+
+test('the navbar game count uses the catalog length', async () => {
+  const source = await readFile(new URL('../src/components/Navbar/Navbar.jsx', import.meta.url), 'utf8');
+  assert.match(source, /<SCount>\{gamesData\.length\} GAMES<\/SCount>/);
+});
