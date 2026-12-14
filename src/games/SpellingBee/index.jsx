@@ -1,7 +1,8 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
+import { canSpeak, promptWord } from "./prompt";
 import { SPELLING_WORDS } from "../../utils/wordBank";
 
 const WORDS_PER_ROUND = 20;
@@ -9,18 +10,11 @@ const MAX_REPLAYS = 2;
 const POINTS_CORRECT = 10;
 const POINTS_MAX = WORDS_PER_ROUND * POINTS_CORRECT;
 
-function speak(word) {
-  if (!window.speechSynthesis) return;
-  window.speechSynthesis.cancel();
-  const utt = new SpeechSynthesisUtterance(word);
-  utt.rate = 0.85;
-  window.speechSynthesis.speak(utt);
-}
-
 export default function SpellingBee() {
   const [words, setWords] = useState([]);
   const [idx, setIdx] = useState(0);
   const [input, setInput] = useState("");
+  const [preview, setPreview] = useState(null);
   const [replays, setReplays] = useState(0);
   const [feedback, setFeedback] = useState(null);
   const [started, setStarted] = useState(false);
@@ -39,7 +33,7 @@ export default function SpellingBee() {
     setStarted(true);
     setFinished(false);
     setScore(0);
-    speak(shuffled[0]);
+    setPreview(promptWord(shuffled[0]));
   }, [setScore]);
 
   const submit = useCallback(() => {
@@ -64,14 +58,14 @@ export default function SpellingBee() {
       } else {
         setIdx(nextIdx);
         setFeedback(null);
-        speak(words[nextIdx]);
+        setPreview(promptWord(words[nextIdx]));
       }
     }, 1500);
   }, [words, idx, input, setScore, setGameOver]);
 
   const replay = useCallback(() => {
     if (replays >= MAX_REPLAYS || !words.length) return;
-    speak(words[idx]);
+    setPreview(promptWord(words[idx]));
     setReplays((r) => r + 1);
   }, [replays, words, idx]);
 
@@ -80,7 +74,10 @@ export default function SpellingBee() {
       <SDiffScreen>
         <SDiffTitle>Spelling Bee</SDiffTitle>
         <SDiffDesc>
-          Listen to each word and type its correct spelling. {WORDS_PER_ROUND}{" "}
+          {canSpeak()
+            ? "Listen to each word and type its correct spelling."
+            : "Speech is unavailable. Read each word, then hide it and spell it from memory."}{" "}
+          {WORDS_PER_ROUND}{" "}
           words, {POINTS_CORRECT} pts each.
         </SDiffDesc>
         <SDiffBtn onClick={start}>Start</SDiffBtn>
@@ -95,27 +92,43 @@ export default function SpellingBee() {
       </SProgress>
       <SWordBox>
         <SWordLabel>Word #{idx + 1}</SWordLabel>
-        <SReplayBtn onClick={replay} disabled={replays >= MAX_REPLAYS}>
-          🔊 Hear Again ({MAX_REPLAYS - replays} left)
-        </SReplayBtn>
+        {preview ? (
+          <SReplayBtn
+            key="hide"
+            autoFocus
+            aria-describedby="spelling-preview"
+            onClick={() => setPreview(null)}
+          >
+            Hide and Spell
+          </SReplayBtn>
+        ) : (
+          <SReplayBtn onClick={replay} disabled={!!feedback || replays >= MAX_REPLAYS}>
+            {canSpeak() ? "🔊 Hear Again" : "Show Again"} ({MAX_REPLAYS - replays} left)
+          </SReplayBtn>
+        )}
       </SWordBox>
       {feedback && <SFeedback $type={feedback.type}>{feedback.text}</SFeedback>}
-      <SInputRow>
-        <SInput
-          autoFocus
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && submit()}
-          placeholder="Type the spelling..."
-          disabled={!!feedback}
-          id="spelling-input"
-          spellCheck={false}
-          autoCorrect="off"
-        />
-        <SSubmitBtn onClick={submit} disabled={!input || !!feedback}>
-          Submit
-        </SSubmitBtn>
-      </SInputRow>
+      {preview ? (
+        <SWordLabel id="spelling-preview" role="status">{preview}</SWordLabel>
+      ) : (
+        <SInputRow>
+          <SInput
+            autoFocus
+            aria-label="Spelling"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && submit()}
+            placeholder="Type the spelling..."
+            disabled={!!feedback}
+            id="spelling-input"
+            spellCheck={false}
+            autoCorrect="off"
+          />
+          <SSubmitBtn onClick={submit} disabled={!input || !!feedback}>
+            Submit
+          </SSubmitBtn>
+        </SInputRow>
+      )}
       <SScore>Max possible: {POINTS_MAX}</SScore>
     </SWrapper>
   );
@@ -207,6 +220,7 @@ const SInputRow = styled.div`
 `;
 const SInput = styled.input`
   flex: 1;
+  min-width: 0;
   background: ${theme.colors.surface};
   border: 1px solid ${theme.colors.border};
   border-radius: ${theme.radius.sm};
