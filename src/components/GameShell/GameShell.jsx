@@ -17,6 +17,7 @@ const FOCUSABLE_SELECTOR =
 
 export default function GameShell({ title, children, instructions }) {
   const [score, setScore] = useState(0);
+  const latestScoreRef = useRef(0);
   const [gameOver, setGameOver] = useState(false);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
@@ -33,14 +34,16 @@ export default function GameShell({ title, children, instructions }) {
 
   const handleSetScore = useCallback(
     (val) => {
-      const newScore = typeof val === "function" ? val(score) : val;
+      // Game handlers can award several scores before React renders again.
+      const newScore = typeof val === "function" ? val(latestScoreRef.current) : val;
+      latestScoreRef.current = newScore;
       setScore(newScore);
       if (newScore > best) {
         const candidate = recordBestScore(title, newScore);
         setBest((previous) => Math.max(previous, candidate));
       }
     },
-    [score, best, title],
+    [best, title],
   );
 
   const handleSetGameOver = useCallback((val) => {
@@ -50,6 +53,7 @@ export default function GameShell({ title, children, instructions }) {
   }, [gameOver]);
 
   const handleRestart = useCallback(() => {
+    latestScoreRef.current = 0;
     setScore(0);
     setGameOver(false);
     setPaused(false);
