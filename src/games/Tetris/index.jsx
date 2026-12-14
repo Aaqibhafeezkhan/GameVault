@@ -261,7 +261,7 @@ function handleKey(e, state) {
 export default function Tetris() {
   const canvasRef = useRef(null);
   const stateRef = useRef(initialState());
-  const { setScore, setGameOver, paused } = useGameShell();
+  const { setScore, setGameOver, paused, modalOpen } = useGameShell();
 
   useGameLoop((timestamp) => {
     const canvas = canvasRef.current;
@@ -273,6 +273,7 @@ export default function Tetris() {
   }, true);
 
   useEffect(() => {
+    if (modalOpen) return;
     const onKey = (e) => {
       if (!stateRef.current) return;
       if (
@@ -283,7 +284,7 @@ export default function Tetris() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [modalOpen]);
 
   return (
     <SWrapper>
