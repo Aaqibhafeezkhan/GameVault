@@ -185,6 +185,7 @@ export default function GameShell({ title, children, instructions }) {
     gameOver,
     setGameOver: handleSetGameOver,
     paused,
+    modalOpen,
     setPaused,
     soundEnabled: Boolean(soundEnabled),
   };
