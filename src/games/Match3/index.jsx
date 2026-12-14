@@ -2,10 +2,8 @@ import { useState, useCallback } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
+import { COLS, ROWS, randomGem, createBoard } from "./board.js";
 
-const COLS = 8;
-const ROWS = 8;
-const COLORS = 6;
 const GEM_COLORS = [
   "#fc5c7d",
   "#7c5cfc",
@@ -14,15 +12,6 @@ const GEM_COLORS = [
   "#5cc8fc",
   "#fc9c5c",
 ];
-
-function randomGem() {
-  return Math.floor(Math.random() * COLORS);
-}
-function createBoard() {
-  return Array.from({ length: ROWS }, () =>
-    Array.from({ length: COLS }, randomGem),
-  );
-}
 
 function findMatches(board) {
   const matched = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
