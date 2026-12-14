@@ -3,11 +3,9 @@ import styled, { keyframes } from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { decayPet } from "./decay";
 
 const STAT_MAX = 100;
-const HUNGER_DECAY = 2; // per minute
-const HAPPY_DECAY = 1;
-const ENERGY_DECAY = 1.5;
 const TICK_MS = 3000;
 
 function getMood(state) {
@@ -35,22 +33,7 @@ export default function VirtualPet() {
   useEffect(() => {
     const interval = setInterval(() => {
       setPet((prev) => {
-        const elapsed = (Date.now() - (prev.lastSaved || Date.now())) / 60000;
-        const hours = Math.min(elapsed, 24);
-        const hunger = Math.max(0, prev.hunger - HUNGER_DECAY * hours * 20);
-        const happiness = Math.max(
-          0,
-          prev.happiness - HAPPY_DECAY * hours * 20,
-        );
-        const energy = Math.max(0, prev.energy - ENERGY_DECAY * hours * 20);
-        const next = {
-          ...prev,
-          hunger,
-          happiness,
-          energy,
-          lastSaved: Date.now(),
-        };
-        const mood = getMood(next);
+        const next = decayPet(prev, Date.now());
         setScore(Math.round((next.hunger + next.happiness + next.energy) / 3));
         return next;
       });
