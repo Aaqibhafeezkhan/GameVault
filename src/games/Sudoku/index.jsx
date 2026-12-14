@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef, useEffect } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
@@ -14,11 +14,20 @@ export default function Sudoku() {
   const [fixed, setFixed] = useState([]);
   const [selected, setSelected] = useState(null);
   const [conflicts, setConflicts] = useState([]);
-  const { setScore, setGameOver } = useGameShell();
-  const { elapsed, start: startTimer } = useTimer();
+  const completed = useRef(false);
+  const { setScore, gameOver, setGameOver } = useGameShell();
+  const { elapsed, start: startTimer, stop: stopTimer, reset: resetTimer } = useTimer();
+
+  useEffect(() => {
+    if (completed.current && !gameOver) {
+      completed.current = false;
+      setDifficulty(null);
+    }
+  }, [gameOver]);
 
   const startGame = useCallback(
     (diff) => {
+      completed.current = false;
       const { puzzle, solution: sol } = generateSudoku(CLUES[diff]);
       const fixedCells = puzzle.map((row) => row.map((v) => v !== 0));
       setDifficulty(diff);
@@ -28,58 +37,66 @@ export default function Sudoku() {
       setConflicts(Array.from({ length: 9 }, () => Array(9).fill(false)));
       setSelected(null);
       setScore(0);
+      resetTimer();
       startTimer();
     },
-    [setScore, startTimer],
+    [setScore, resetTimer, startTimer],
   );
 
   const handleCellClick = useCallback((r, c) => {
     setSelected([r, c]);
   }, []);
 
-  const handleKey = useCallback(
-    (e) => {
-      if (!selected) return;
-      const [r, c] = selected;
-      if (fixed[r]?.[c]) return;
-      const num = parseInt(e.key);
-      if (num >= 1 && num <= 9) {
-        const newBoard = board.map((row) => [...row]);
-        newBoard[r][c] = num;
-        setBoard(newBoard);
-        setConflicts(validateSudoku(newBoard));
-        const complete = newBoard.every((row, ri) =>
-          row.every((val, ci) => val === solution[ri][ci]),
-        );
-        if (complete) {
-          const pts = Math.max(0, 1000 - elapsed * 2);
-          setScore(pts);
-          setGameOver(true);
-        }
-      }
-      if (e.key === "Backspace" || e.key === "0" || e.key === "Delete") {
-        const newBoard = board.map((row) => [...row]);
-        newBoard[r][c] = 0;
-        setBoard(newBoard);
-        setConflicts(validateSudoku(newBoard));
+  const applyMove = useCallback(
+    (r, c, value, usedHint = false) => {
+      if (completed.current || fixed[r]?.[c]) return;
+      const nextBoard = board.map((row) => [...row]);
+      nextBoard[r][c] = value;
+      setBoard(nextBoard);
+      setConflicts(validateSudoku(nextBoard));
+
+      const solved = nextBoard.every((row, ri) =>
+        row.every((val, ci) => val === solution[ri][ci]),
+      );
+      if (solved) {
+        completed.current = true;
+        stopTimer();
+        setScore(Math.max(0, 1000 - elapsed * 2));
+        setGameOver(true);
+      } else if (usedHint) {
+        setScore((score) => Math.max(0, score - 50));
       }
     },
-    [selected, fixed, board, solution, elapsed, setScore, setGameOver],
+    [board, fixed, solution, elapsed, stopTimer, setScore, setGameOver],
+  );
+
+  const enterNumber = useCallback(
+    (value) => {
+      if (selected) applyMove(selected[0], selected[1], value);
+    },
+    [selected, applyMove],
+  );
+
+  const handleKey = useCallback(
+    (e) => {
+      const num = parseInt(e.key);
+      if (num >= 1 && num <= 9) enterNumber(num);
+      if (e.key === "Backspace" || e.key === "0" || e.key === "Delete") {
+        enterNumber(0);
+      }
+    },
+    [enterNumber],
   );
 
   const hint = useCallback(() => {
-    if (!board.length) return;
+    if (!board.length || completed.current) return;
     const empty = [];
     for (let r = 0; r < 9; r++)
       for (let c = 0; c < 9; c++) if (board[r][c] === 0) empty.push([r, c]);
     if (!empty.length) return;
     const [r, c] = empty[Math.floor(Math.random() * empty.length)];
-    const newBoard = board.map((row) => [...row]);
-    newBoard[r][c] = solution[r][c];
-    setBoard(newBoard);
-    setConflicts(validateSudoku(newBoard));
-    setScore((s) => Math.max(0, s - 50));
-  }, [board, solution, setScore]);
+    applyMove(r, c, solution[r][c], true);
+  }, [board, solution, applyMove]);
 
   const isSelected = (r, c) =>
     selected && selected[0] === r && selected[1] === c;
@@ -135,28 +152,11 @@ export default function Sudoku() {
       </SGrid>
       <SNumpad>
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-          <SNumBtn
-            key={n}
-            onClick={() => {
-              if (!selected || fixed[selected[0]]?.[selected[1]]) return;
-              const newBoard = board.map((row) => [...row]);
-              newBoard[selected[0]][selected[1]] = n;
-              setBoard(newBoard);
-              setConflicts(validateSudoku(newBoard));
-            }}
-          >
+          <SNumBtn key={n} onClick={() => enterNumber(n)}>
             {n}
           </SNumBtn>
         ))}
-        <SNumBtn
-          onClick={() => {
-            if (!selected || fixed[selected[0]]?.[selected[1]]) return;
-            const newBoard = board.map((row) => [...row]);
-            newBoard[selected[0]][selected[1]] = 0;
-            setBoard(newBoard);
-            setConflicts(validateSudoku(newBoard));
-          }}
-        >
+        <SNumBtn onClick={() => enterNumber(0)}>
           ✕
         </SNumBtn>
       </SNumpad>
