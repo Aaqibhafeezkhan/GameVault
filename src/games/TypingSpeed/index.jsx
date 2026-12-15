@@ -59,7 +59,7 @@ export default function TypingSpeed() {
       const totalTyped = val.length;
       const acc =
         totalTyped > 0 ? Math.round((correct / totalTyped) * 100) : 100;
-      const words = val.slice(0, correct).split(" ").length;
+      const words = correct === 0 ? 0 : val.slice(0, correct).split(" ").length;
       const newWpm = Math.round(words / minutes);
       setWpm(newWpm);
       setAccuracy(acc);
