@@ -4,13 +4,21 @@ import { SIZE, EMPTY, RED, BLACK, RED_KING, BLACK_KING, getValidMoves, getCaptur
 
 test('capture continuation follows the same piece until its chain ends', () => {
   const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
-  board[3][2] = RED;
+  board[5][0] = RED;
+  board[4][1] = BLACK;
   board[2][3] = BLACK;
   board[5][6] = RED;
   board[4][5] = BLACK;
+  assert.deepEqual(getCaptureContinuations(board, RED, [5, 0]), [
+    { from: [5, 0], to: [3, 2], jump: [4, 1] },
+  ]);
+  board[5][0] = EMPTY;
+  board[4][1] = EMPTY;
+  board[3][2] = RED;
   assert.deepEqual(getCaptureContinuations(board, RED, [3, 2]), [
     { from: [3, 2], to: [1, 4], jump: [2, 3] },
   ]);
+  assert.deepEqual(getCaptureContinuations(board, RED, [5, 0]), []);
   board[3][2] = EMPTY;
   board[2][3] = EMPTY;
   board[1][4] = RED;

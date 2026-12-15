@@ -3,21 +3,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 
-import { SIZE, EMPTY, RED, BLACK, RED_KING, BLACK_KING, getValidMoves, getCaptureContinuations } from "./rules.js";
-function initialBoard() {
-  const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if ((r + c) % 2 === 1) board[r][c] = BLACK;
-    }
-  }
-  for (let r = 5; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if ((r + c) % 2 === 1) board[r][c] = RED;
-    }
-  }
-  return board;
-}
+import { SIZE, EMPTY, RED, BLACK, RED_KING, BLACK_KING, initialBoard, getValidMoves, getCaptureContinuations } from "./rules.js";
 
 function applyMove(board, move, player) {
   const newBoard = board.map((row) => [...row]);
