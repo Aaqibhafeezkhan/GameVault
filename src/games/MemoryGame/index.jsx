@@ -52,14 +52,16 @@ export default function MemoryGame() {
   const [locked, setLocked] = useState(false);
   const { setScore, setGameOver } = useGameShell();
   const pendingTimeout = useRef(null);
-  useEffect(() => () => {
+  const clearPendingTimeout = useCallback(() => {
     if (pendingTimeout.current !== null) clearTimeout(pendingTimeout.current);
+    pendingTimeout.current = null;
   }, []);
+
+  useEffect(() => clearPendingTimeout, [clearPendingTimeout]);
 
   const start = useCallback(
     (size) => {
-      if (pendingTimeout.current !== null) clearTimeout(pendingTimeout.current);
-      pendingTimeout.current = null;
+      clearPendingTimeout();
       setGridSize(size);
       setCards(buildDeck(size));
       setFlipped([]);
@@ -68,7 +70,7 @@ export default function MemoryGame() {
       setLocked(false);
       setScore(0);
     },
-    [setScore],
+    [clearPendingTimeout, setScore],
   );
 
   const handleFlip = useCallback(
@@ -87,6 +89,7 @@ export default function MemoryGame() {
         const [a, b] = newFlipped;
         if (newCards[a].sym === newCards[b].sym) {
           pendingTimeout.current = setTimeout(() => {
+            pendingTimeout.current = null;
             setCards((prev) =>
               prev.map((c, i) =>
                 i === a || i === b ? { ...c, matched: true } : c,
@@ -102,7 +105,8 @@ export default function MemoryGame() {
             setLocked(false);
           }, 400);
         } else {
-          setTimeout(() => {
+          pendingTimeout.current = setTimeout(() => {
+            pendingTimeout.current = null;
             setCards((prev) =>
               prev.map((c, i) =>
                 i === a || i === b ? { ...c, flipped: false } : c,

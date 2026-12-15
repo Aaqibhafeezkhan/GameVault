@@ -1,5 +1,6 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { SCRAMBLE_WORDS } from "../../utils/wordBank";
@@ -24,6 +25,7 @@ function scramble(word) {
 }
 
 export default function WordScramble() {
+  const { scheduleTimeout } = useGameTimeouts();
   const [difficulty, setDifficulty] = useState(null);
   const [words, setWords] = useState([]);
   const [idx, setIdx] = useState(0);
@@ -39,6 +41,9 @@ export default function WordScramble() {
     stop: stopTimer,
     reset: resetTimer,
   } = useTimer(true, 30);
+
+  // Restarting the GameShell unmounts this round without stopping it first.
+  useEffect(() => stopTimer, [stopTimer]);
 
   const nextWord = useCallback(
     (wordList, i, diff) => {
@@ -81,22 +86,22 @@ export default function WordScramble() {
     } else {
       setFeedback({ type: "wrong", text: `✗ The word was: ${words[idx]}` });
     }
-    setTimeout(() => {
+    scheduleTimeout(() => {
       const next = idx + 1;
       setIdx(next);
       nextWord(words, next, difficulty);
     }, 1200);
-  }, [input, words, idx, elapsed, difficulty, stopTimer, setScore, nextWord]);
+  }, [input, words, idx, elapsed, difficulty, stopTimer, setScore, nextWord, scheduleTimeout]);
 
   const skip = useCallback(() => {
     stopTimer();
     setFeedback({ type: "skip", text: `Skipped. The word was: ${words[idx]}` });
-    setTimeout(() => {
+    scheduleTimeout(() => {
       const next = idx + 1;
       setIdx(next);
       nextWord(words, next, difficulty);
     }, 1000);
-  }, [words, idx, difficulty, stopTimer, nextWord]);
+  }, [words, idx, difficulty, stopTimer, nextWord, scheduleTimeout]);
 
   const hint = useCallback(() => {
     if (hints <= 0) return;

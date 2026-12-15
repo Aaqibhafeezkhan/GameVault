@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
+import { Fragment, createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
@@ -17,6 +17,7 @@ const FOCUSABLE_SELECTOR =
 
 export default function GameShell({ title, children, instructions }) {
   const [score, setScore] = useState(0);
+  const [round, setRound] = useState(0);
   const latestScoreRef = useRef(0);
   const [gameOver, setGameOver] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -54,6 +55,8 @@ export default function GameShell({ title, children, instructions }) {
 
   const handleRestart = useCallback(() => {
     latestScoreRef.current = 0;
+    autoPausedRef.current = false;
+    setRound((previous) => previous + 1);
     setScore(0);
     setGameOver(false);
     setPaused(false);
@@ -260,7 +263,10 @@ export default function GameShell({ title, children, instructions }) {
               <small>Press P to pause or resume while the game area is active.</small>
             </SInstructionDetails>
           )}
-          <SContent>{children}</SContent>
+          <SContent>
+            {/* Remount the game, not the shell or its saved settings. */}
+            <Fragment key={round}>{children}</Fragment>
+          </SContent>
         </SBackground>
 
         {modalOpen && (
