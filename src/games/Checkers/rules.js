@@ -58,3 +58,9 @@ export function getValidMoves(board, player) {
   const jumps = moves.filter((m) => m.jump);
   return jumps.length > 0 ? jumps : moves;
 }
+
+export function getCaptureContinuations(board, player, [row, col]) {
+  return getValidMoves(board, player).filter(
+    (move) => move.jump && move.from[0] === row && move.from[1] === col,
+  );
+}
