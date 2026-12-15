@@ -3,13 +3,14 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { WORD_BANK } from "../../utils/wordBank";
+import { ADDITIONAL_GUESSES } from "./allowedGuesses.js";
 
 const FIVE_LETTER_WORDS = [
   ...new Set(
     WORD_BANK.filter((w) => w.length === 5).map((w) => w.toUpperCase()),
   ),
 ];
-const ALLOWED_GUESSES = new Set(FIVE_LETTER_WORDS);
+const ALLOWED_GUESSES = new Set([...FIVE_LETTER_WORDS, ...ADDITIONAL_GUESSES]);
 const MAX_GUESSES = 6;
 
 function evaluateGuess(guess, target) {
