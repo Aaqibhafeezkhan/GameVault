@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useTimer } from "../../hooks/useTimer";
@@ -33,7 +34,8 @@ export default function ColorMatch() {
   const [round, setRound] = useState(null);
   const [selected, setSelected] = useState(null);
   const [feedback, setFeedback] = useState(null);
-  const { setScore, setGameOver } = useGameShell();
+  const { scheduleTimeout } = useGameTimeouts();
+  const { score, setScore, setGameOver } = useGameShell();
   const {
     elapsed,
     start: startTimer,
@@ -70,23 +72,12 @@ export default function ColorMatch() {
       if (selected || !round) return;
       setSelected(color);
       const correct = color === round.target;
-      if (correct) {
-        setFeedback("✓ Correct!");
-        setScore((s) => {
-          const next = s + 10;
-          setTimeout(() => nextRound(next), 700);
-          return next;
-        });
-      } else {
-        setFeedback("✗ Wrong!");
-        setScore((s) => {
-          const next = Math.max(0, s - 5);
-          setTimeout(() => nextRound(next), 700);
-          return next;
-        });
-      }
+      setFeedback(correct ? "✓ Correct!" : "✗ Wrong!");
+      const nextScore = correct ? score + 10 : Math.max(0, score - 5);
+      setScore(nextScore);
+      scheduleTimeout(() => nextRound(nextScore), 700);
     },
-    [selected, round, setScore, nextRound],
+    [selected, round, score, setScore, nextRound, scheduleTimeout],
   );
 
   if (!difficulty) {

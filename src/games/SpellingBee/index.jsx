@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { canSpeak, promptWord } from "./prompt";
@@ -11,6 +12,7 @@ const POINTS_CORRECT = 10;
 const POINTS_MAX = WORDS_PER_ROUND * POINTS_CORRECT;
 
 export default function SpellingBee() {
+  const { scheduleTimeout } = useGameTimeouts();
   const [words, setWords] = useState([]);
   const [idx, setIdx] = useState(0);
   const [input, setInput] = useState("");
@@ -50,7 +52,7 @@ export default function SpellingBee() {
     }
     setInput("");
     setReplays(0);
-    setTimeout(() => {
+    scheduleTimeout(() => {
       const nextIdx = idx + 1;
       if (nextIdx >= words.length) {
         setFinished(true);
@@ -61,7 +63,7 @@ export default function SpellingBee() {
         setPreview(promptWord(words[nextIdx]));
       }
     }, 1500);
-  }, [words, idx, input, setScore, setGameOver]);
+  }, [words, idx, input, setScore, setGameOver, scheduleTimeout]);
 
   const replay = useCallback(() => {
     if (replays >= MAX_REPLAYS || !words.length) return;

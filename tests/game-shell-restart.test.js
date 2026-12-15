@@ -77,12 +77,35 @@ test("GameShell can restart a completed Wordle round without leaving its route",
   }
 });
 
-for (const { game, difficulty, cards, delays } of [
+for (const { game, difficulty, cards, delays, prepare, restart = "Restart game" } of [
   { game: "SimonSays", difficulty: "Easy", delays: [500, 900, 1100] },
   { game: "MemoryGame", difficulty: "Easy — 4×4", cards: [0, 1], delays: [400] },
   { game: "MemoryGame", difficulty: "Easy — 4×4", cards: [0, 2], delays: [1000] },
+  { game: "Checkers", cards: [40, 33], delays: [600] },
+  { game: "Connect4", delays: [400], prepare: ({ press }) => press("▼") },
+  { game: "Connect4", delays: [400], prepare: ({ press }) => press("▼"), restart: "vs Human" },
+  { game: "Match3", delays: [200], prepare: ({ press }) => {
+    press("Green gem, row 1, column 2");
+    press("Yellow gem, row 1, column 3");
+  } },
+  { game: "NumberSequence", difficulty: "Easy", delays: [1800], prepare: ({ type, press }) => { type("1"); press("Guess"); } },
+  { game: "SpellingBee", difficulty: "Start", delays: [1500], prepare: ({ press, type }) => { press("Hide and Spell"); type("test"); press("Submit"); } },
+  { game: "QuizGame", difficulty: "Easy", delays: [1200], prepare: ({ option }) => option(0) },
+  { game: "MathChallenge", difficulty: /^Easy /, delays: [1000], prepare: ({ type, press }) => { type("1"); press("OK"); } },
+  { game: "TriviaQuiz", difficulty: "All", delays: [1300], prepare: ({ option }) => option(0) },
+  { game: "WordScramble", difficulty: /^Easy /, delays: [1000], prepare: ({ press }) => press("Skip") },
+  { game: "WordScramble", difficulty: /^Easy /, delays: [1200], prepare: ({ type, press }) => { type("test"); press("Go"); } },
+  { game: "SimonColor", difficulty: "Start", delays: [600] },
+  { game: "SimonColor", difficulty: "Start", delays: [500], prepare: ({ advance }) => advance(600) },
+  { game: "ReactionTest", delays: [800], prepare: ({ tiles, advance }) => {
+    act(() => tiles()[0].props.onClick());
+    advance(2500);
+    act(() => tiles()[0].props.onClick());
+  } },
+  { game: "ColorMatch", difficulty: "Easy", delays: [700], prepare: ({ tiles }) => act(() => tiles()[0].props.onClick()) },
+  { game: "ReactionTest", delays: [500], prepare: ({ tiles }) => { act(() => tiles()[0].props.onClick()); act(() => tiles()[0].props.onClick()); } },
 ]) {
-  test(`GameShell restart cancels pending ${game} timers (${delays.join(", ")} ms)`, async (t) => {
+  test(`GameShell restart cancels pending ${game} timers (${delays.join(", ")} ms, ${restart})`, async (t) => {
     const server = await createServer({
       server: { middlewareMode: true, hmr: false },
       appType: "custom",
@@ -118,6 +141,10 @@ for (const { game, difficulty, cards, delays } of [
       return handle;
     });
     t.mock.method(globalThis, "clearTimeout", (handle) => timers.delete(handle));
+    // Existing shared countdowns are handled in a separate PR. Don't let
+    // a baseline failure leave a real interval alive in the test runner.
+    t.mock.method(globalThis, "setInterval", () => ({}));
+    t.mock.method(globalThis, "clearInterval", () => {});
 
     let tree;
     try {
@@ -126,18 +153,39 @@ for (const { game, difficulty, cards, delays } of [
           future: { v7_startTransition: true, v7_relativeSplatPath: true },
         }, createElement(GameShell, { title: game }, createElement(Probe))));
       });
-      const button = (label) => tree.root.findAllByType("button").find((node) =>
-        node.props["aria-label"] === label || [node.props.children].flat(Infinity).join("") === label);
-      act(() => button(difficulty).props.onClick());
+      const buttons = () => tree.root.findAllByType("button");
+      const button = (label) => buttons().find((node) => {
+        const text = [node.props.children].flat(Infinity).join("");
+        return label instanceof RegExp ? label.test(text) : node.props["aria-label"] === label || text === label;
+      });
+      const press = (label) => act(() => {
+        const target = button(label);
+        assert.ok(target, `missing button ${label}`);
+        target.props.onClick();
+      });
+      const type = (value) => act(() => tree.root.findAllByType("input")
+        .find((node) => node.props.placeholder).props.onChange({ target: { value } }));
+      const tiles = () => tree.root.findAllByType("div").filter((node) => typeof node.props.onClick === "function");
+      const option = (index) => act(() => buttons()
+        .filter((node) => !node.props["aria-label"])[index].props.onClick());
+      const advance = (delay) => {
+        const next = [...timers].find(([, timer]) => timer.delay === delay);
+        assert.ok(next, `missing ${delay} ms timer`);
+        const [handle, timer] = next;
+        timers.delete(handle);
+        act(() => timer.run());
+      };
+      if (difficulty) press(difficulty);
+      if (prepare) prepare({ press, type, tiles, option, advance });
       if (cards) {
-        const tiles = () => tree.root.findAllByType("div").filter((node) => typeof node.props.onClick === "function");
         for (const index of cards) act(() => tiles()[index].props.onClick());
       }
       const pending = [...timers].filter(([, timer]) => delays.includes(timer.delay));
       assert.deepEqual(pending.map(([, timer]) => timer.delay), delays, "round really scheduled the callbacks");
 
-      act(() => button("Restart game").props.onClick());
-      assert.ok(button(difficulty), "restart returned to the difficulty picker");
+      press(restart);
+      if (difficulty) assert.ok(button(difficulty), "restart returned to the difficulty picker");
+      else assert.equal(shell.score, 0, "restart reset the board and score");
       act(() => {
         for (const [handle, timer] of pending) if (timers.delete(handle)) timer.run();
       });

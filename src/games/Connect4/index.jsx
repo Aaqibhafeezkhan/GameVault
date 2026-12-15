@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 
@@ -103,6 +104,7 @@ function getAIMove(board, difficulty) {
 }
 
 export default function Connect4() {
+  const { scheduleTimeout, cancelAllTimeouts } = useGameTimeouts();
   const [board, setBoard] = useState(createBoard());
   const [turn, setTurn] = useState(P1);
   const [winner, setWinner] = useState(null);
@@ -148,7 +150,7 @@ export default function Connect4() {
       setTurn(nextTurn);
 
       if (mode === "ai" && nextTurn === P2) {
-        setTimeout(() => {
+        scheduleTimeout(() => {
           const aiCol = getAIMove(nb, difficulty);
           if (aiCol === null) return;
           const aib = drop(aiCol, nb, P2);
@@ -172,6 +174,7 @@ export default function Connect4() {
     },
     [
       board,
+      scheduleTimeout,
       turn,
       winner,
       mode,
@@ -184,12 +187,13 @@ export default function Connect4() {
   );
 
   const reset = useCallback(() => {
+    cancelAllTimeouts();
     setBoard(createBoard());
     setTurn(P1);
     setWinner(null);
     setWinCells([]);
     setGameOver(false);
-  }, [setGameOver]);
+  }, [setGameOver, cancelAllTimeouts]);
 
   const isWinCell = (r, c) => winCells.some(([wr, wc]) => wr === r && wc === c);
 

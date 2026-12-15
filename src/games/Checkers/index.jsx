@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
@@ -66,6 +66,12 @@ export default function Checkers() {
   const [turn, setTurn] = useState(RED); // RED is player
   const [winner, setWinner] = useState(null);
   const { setScore, setGameOver } = useGameShell();
+  const aiTimeout = useRef(null);
+  const cancelAiMove = useCallback(() => {
+    clearTimeout(aiTimeout.current);
+    aiTimeout.current = null;
+  }, []);
+  useEffect(() => cancelAiMove, [cancelAiMove]);
 
   const validMoves = getValidMoves(board, RED);
 
@@ -106,7 +112,8 @@ export default function Checkers() {
             setGameOver(true);
           } else {
             setTurn(BLACK);
-            setTimeout(() => {
+            aiTimeout.current = setTimeout(() => {
+              aiTimeout.current = null;
               const aiMove = makeAiMove(newBoard);
               if (aiMove) {
                 const boardAfterAi = applyMove(newBoard, aiMove, BLACK);
@@ -132,13 +139,14 @@ export default function Checkers() {
   );
 
   const newGame = useCallback(() => {
+    cancelAiMove();
     setBoard(initialBoard());
     setSelected(null);
     setTurn(RED);
     setWinner(null);
     setScore(0);
     setGameOver(false);
-  }, [setScore, setGameOver]);
+  }, [cancelAiMove, setScore, setGameOver]);
 
   return (
     <SWrapper>
