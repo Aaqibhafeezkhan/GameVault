@@ -54,6 +54,7 @@ export default function Minesweeper() {
   const [config, setConfig] = useState(null);
   const [gameOver, setLocalGameOver] = useState(false);
   const [won, setWon] = useState(false);
+  const [flagMode, setFlagMode] = useState(false);
   const { setScore, setGameOver } = useGameShell();
 
   const start = useCallback(
@@ -76,6 +77,7 @@ export default function Minesweeper() {
       setInitialized(false);
       setLocalGameOver(false);
       setWon(false);
+      setFlagMode(false);
       setScore(0);
     },
     [setScore],
@@ -83,14 +85,18 @@ export default function Minesweeper() {
 
   const handleClick = useCallback(
     (r, c) => {
-      if (!board || gameOver || won) return;
+      if (!board || gameOver || won || board[r][c].flagged || board[r][c].revealed) return;
       let newBoard = board.map((row) => row.map((cell) => ({ ...cell })));
       if (!initialized) {
         newBoard = createBoard(config.rows, config.cols, config.mines, r, c);
+        newBoard.forEach((row, rowIndex) => {
+          row.forEach((cell, colIndex) => {
+            cell.flagged = board[rowIndex][colIndex].flagged;
+          });
+        });
         setInitialized(true);
       }
       const cell = newBoard[r][c];
-      if (cell.flagged || cell.revealed) return;
       if (cell.mine) {
         for (const row of newBoard)
           for (const cl of row) if (cl.mine) cl.revealed = true;
@@ -115,14 +121,13 @@ export default function Minesweeper() {
   );
 
   const handleFlag = useCallback(
-    (e, r, c) => {
-      e.preventDefault();
-      if (!board || gameOver || won || !initialized) return;
+    (r, c) => {
+      if (!board || gameOver || won || board[r][c].revealed) return;
       const newBoard = board.map((row) => row.map((cell) => ({ ...cell })));
       newBoard[r][c].flagged = !newBoard[r][c].flagged;
       setBoard(newBoard);
     },
-    [board, initialized, gameOver, won],
+    [board, gameOver, won],
   );
 
   if (!difficulty) {
@@ -130,7 +135,7 @@ export default function Minesweeper() {
       <SDiffScreen>
         <SDiffTitle>Minesweeper</SDiffTitle>
         <SDiffDesc>
-          Reveal all safe cells without triggering a mine. Right-click to flag.
+          Reveal all safe cells without triggering a mine. Use flag mode or right-click to flag.
         </SDiffDesc>
         <SDiffButtons>
           {["Easy", "Medium", "Hard"].map((d) => (
@@ -152,6 +157,14 @@ export default function Minesweeper() {
             ? "💥 Mine hit!"
             : `${config.mines} mines`}
       </SStatus>
+      <SRestart
+        type="button"
+        aria-pressed={flagMode}
+        disabled={gameOver || won}
+        onClick={() => setFlagMode((active) => !active)}
+      >
+        Flag mode
+      </SRestart>
       <SGrid
         $cols={config.cols}
         style={{ maxWidth: "90vw", overflowX: "auto" }}
@@ -164,8 +177,11 @@ export default function Minesweeper() {
                 $revealed={cell.revealed}
                 $mine={cell.mine && cell.revealed}
                 $flagged={cell.flagged}
-                onClick={() => handleClick(r, c)}
-                onContextMenu={(e) => handleFlag(e, r, c)}
+                onClick={() => (flagMode ? handleFlag(r, c) : handleClick(r, c))}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  handleFlag(r, c);
+                }}
                 $adj={cell.adj}
               >
                 {cell.flagged && !cell.revealed
@@ -283,5 +299,10 @@ const SRestart = styled.button`
   &:hover {
     border-color: ${theme.colors.accent};
     color: ${theme.colors.accent};
+  }
+  &[aria-pressed="true"] {
+    background: ${theme.colors.accent};
+    border-color: ${theme.colors.accent};
+    color: #fff;
   }
 `;
