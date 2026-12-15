@@ -1,4 +1,4 @@
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import styled, { keyframes } from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
@@ -23,10 +23,12 @@ export default function SimonSays() {
   const { playTone } = useSound(soundEnabled);
   const timeoutRefs = useRef([]);
 
-  const clearTimeouts = () => {
+  const clearTimeouts = useCallback(() => {
     timeoutRefs.current.forEach(clearTimeout);
     timeoutRefs.current = [];
-  };
+  }, []);
+
+  useEffect(() => clearTimeouts, [clearTimeouts]);
 
   const playSequence = useCallback(
     (seq) => {
@@ -57,7 +59,7 @@ export default function SimonSays() {
       setScore(0);
       playSequence(seq);
     },
-    [playSequence, setScore],
+    [clearTimeouts, playSequence, setScore],
   );
 
   const handlePress = useCallback(

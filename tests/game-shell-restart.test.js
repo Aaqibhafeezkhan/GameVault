@@ -76,3 +76,84 @@ test("GameShell can restart a completed Wordle round without leaving its route",
     }
   }
 });
+
+for (const { game, difficulty, cards, delays } of [
+  { game: "SimonSays", difficulty: "Easy", delays: [500, 900, 1100] },
+  { game: "MemoryGame", difficulty: "Easy — 4×4", cards: [0, 1], delays: [400] },
+  { game: "MemoryGame", difficulty: "Easy — 4×4", cards: [0, 2], delays: [1000] },
+]) {
+  test(`GameShell restart cancels pending ${game} timers (${delays.join(", ")} ms)`, async (t) => {
+    const server = await createServer({
+      server: { middlewareMode: true, hmr: false },
+      appType: "custom",
+      ssr: { noExternal: ["styled-components"] },
+    });
+    t.after(() => server.close());
+    const { default: GameShell, useGameShell } = await server.ssrLoadModule("/src/components/GameShell/GameShell.jsx");
+    const { default: Game } = await server.ssrLoadModule(`/src/games/${game}/index.jsx`);
+    let shell;
+    let tonesStarted = 0;
+    function Probe() {
+      shell = useGameShell();
+      return createElement(Game);
+    }
+
+    const previous = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement };
+    const window = new EventTarget();
+    window.localStorage = { getItem: () => null, setItem: () => {} };
+    window.AudioContext = class {
+      createOscillator() {
+        return { connect() {}, frequency: { setValueAtTime() {} }, start() { tonesStarted++; }, stop() {} };
+      }
+      createGain() {
+        return { connect() {}, gain: { setValueAtTime() {}, exponentialRampToValueAtTime() {} } };
+      }
+    };
+    Object.assign(globalThis, { window, document: new EventTarget(), HTMLElement: class {} });
+    t.mock.method(Math, "random", () => 0.5); // Keep adjacent pairs together.
+    const timers = new Map();
+    t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) => {
+      const handle = {};
+      timers.set(handle, { delay, run: () => callback(...args) });
+      return handle;
+    });
+    t.mock.method(globalThis, "clearTimeout", (handle) => timers.delete(handle));
+
+    let tree;
+    try {
+      act(() => {
+        tree = create(createElement(MemoryRouter, {
+          future: { v7_startTransition: true, v7_relativeSplatPath: true },
+        }, createElement(GameShell, { title: game }, createElement(Probe))));
+      });
+      const button = (label) => tree.root.findAllByType("button").find((node) =>
+        node.props["aria-label"] === label || [node.props.children].flat(Infinity).join("") === label);
+      act(() => button(difficulty).props.onClick());
+      if (cards) {
+        const tiles = () => tree.root.findAllByType("div").filter((node) => typeof node.props.onClick === "function");
+        for (const index of cards) act(() => tiles()[index].props.onClick());
+      }
+      const pending = [...timers].filter(([, timer]) => delays.includes(timer.delay));
+      assert.deepEqual(pending.map(([, timer]) => timer.delay), delays, "round really scheduled the callbacks");
+
+      act(() => button("Restart game").props.onClick());
+      assert.ok(button(difficulty), "restart returned to the difficulty picker");
+      act(() => {
+        for (const [handle, timer] of pending) if (timers.delete(handle)) timer.run();
+      });
+      assert.equal(tonesStarted, 0);
+      assert.equal(shell.score, 0);
+      assert.equal(shell.gameOver, false);
+      assert.ok(pending.every(([handle]) =>
+        globalThis.clearTimeout.mock.calls.some(({ arguments: [cleared] }) => cleared === handle)),
+      "old-round callbacks were canceled rather than allowed to run on the unmounted game");
+    } finally {
+      if (tree) act(() => tree.unmount());
+      t.mock.restoreAll();
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete globalThis[key];
+        else globalThis[key] = value;
+      }
+    }
+  });
+}
