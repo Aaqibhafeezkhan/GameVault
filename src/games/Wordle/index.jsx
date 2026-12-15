@@ -9,6 +9,7 @@ const FIVE_LETTER_WORDS = [
     WORD_BANK.filter((w) => w.length === 5).map((w) => w.toUpperCase()),
   ),
 ];
+const ALLOWED_GUESSES = new Set(FIVE_LETTER_WORDS);
 const MAX_GUESSES = 6;
 
 function evaluateGuess(guess, target) {
@@ -44,6 +45,7 @@ export default function Wordle() {
   const [target, setTarget] = useState("");
   const [guesses, setGuesses] = useState([]);
   const [current, setCurrent] = useState("");
+  const [guessError, setGuessError] = useState("");
   const [gameOver, setLocalGameOver] = useState(false);
   const [won, setWon] = useState(false);
   const [letterStates, setLetterStates] = useState({});
@@ -55,6 +57,7 @@ export default function Wordle() {
     setTarget(word);
     setGuesses([]);
     setCurrent("");
+    setGuessError("");
     setLocalGameOver(false);
     setWon(false);
     setLetterStates({});
@@ -68,6 +71,11 @@ export default function Wordle() {
 
   const submitGuess = useCallback(() => {
     if (current.length !== 5 || gameOver) return;
+    if (!ALLOWED_GUESSES.has(current)) {
+      setGuessError("That word is not in the word list.");
+      return;
+    }
+    setGuessError("");
     const result = evaluateGuess(current, target);
     const newGuesses = [...guesses, { word: current, result }];
     setGuesses(newGuesses);
@@ -103,6 +111,7 @@ export default function Wordle() {
     (l) => {
       if (gameOver) return;
       if (l === "⌫") {
+        setGuessError("");
         setCurrent((c) => c.slice(0, -1));
         return;
       }
@@ -110,7 +119,10 @@ export default function Wordle() {
         submitGuess();
         return;
       }
-      if (current.length < 5) setCurrent((c) => c + l);
+      if (current.length < 5) {
+        setGuessError("");
+        setCurrent((c) => c + l);
+      }
     },
     [gameOver, current, submitGuess],
   );
@@ -118,7 +130,7 @@ export default function Wordle() {
   useEffect(() => {
     const onKey = (e) => {
       if (e.key === "Enter") submitGuess();
-      else if (e.key === "Backspace") setCurrent((c) => c.slice(0, -1));
+      else if (e.key === "Backspace") appendLetter("⌫");
       else if (/^[a-zA-Z]$/.test(e.key)) appendLetter(e.key.toUpperCase());
     };
     window.addEventListener("keydown", onKey);
@@ -153,6 +165,7 @@ export default function Wordle() {
           );
         })}
       </SBoard>
+      <div role="status">{guessError}</div>
       {gameOver && (
         <SReveal $won={won}>
           {won
