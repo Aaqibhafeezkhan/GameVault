@@ -231,7 +231,7 @@ export default function GameShell({ title, children, instructions }) {
               <SIconBtn
                 type="button"
                 title={soundEnabled ? "Mute" : "Unmute"}
-                aria-label={soundEnabled ? "Mute sound" : "Enable sound"}
+                aria-label="Mute sound"
                 aria-pressed={!soundEnabled}
                 onClick={() => setSoundEnabled((enabled) => !enabled)}
               >
@@ -250,7 +250,7 @@ export default function GameShell({ title, children, instructions }) {
                 ref={pauseButtonRef}
                 type="button"
                 title={paused ? "Resume" : "Pause"}
-                aria-label={paused ? "Resume game" : "Pause game"}
+                aria-label="Pause game"
                 aria-pressed={paused}
                 onClick={() => setPaused((value) => !value)}
                 disabled={gameOver}

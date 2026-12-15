@@ -1,6 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { createElement } from "react";
+import { MemoryRouter } from "react-router-dom";
+import { act, create } from "react-test-renderer";
+import { createServer } from "vite";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -44,3 +48,55 @@ test("leaving an active game is confirmed and the dialog supports Escape", async
   assert.match(shell, /Leave game/);
   assert.match(shell, /event\.stopPropagation\(\)/);
 });
+
+for (const [initialTitle, pressedTitle, initialIcon, pressedIcon] of [
+  ["Mute", "Unmute", "🔊", "🔇"],
+  ["Pause", "Resume", "⏸", "▶"],
+]) {
+  test(`${initialTitle} keeps the same accessible name after toggling`, async (t) => {
+    const server = await createServer({
+      server: { middlewareMode: true, hmr: false },
+      appType: "custom",
+      ssr: { noExternal: ["styled-components"] },
+    });
+    t.after(() => server.close());
+    const { default: GameShell } = await server.ssrLoadModule("/src/components/GameShell/GameShell.jsx");
+    const previous = { window: globalThis.window, document: globalThis.document };
+    const window = new EventTarget();
+    const stored = new Map();
+    window.localStorage = {
+      getItem: (key) => stored.get(key) ?? null,
+      setItem: (key, value) => stored.set(key, value),
+    };
+    Object.assign(globalThis, { window, document: new EventTarget() });
+    let tree;
+    try {
+      act(() => {
+        tree = create(createElement(MemoryRouter, {
+          future: { v7_startTransition: true, v7_relativeSplatPath: true },
+        }, createElement(GameShell, { title: "Test game" })));
+      });
+      const button = (title) => tree.root.findAllByType("button").find((node) => node.props.title === title);
+      const initial = button(initialTitle);
+      assert.ok(initial);
+      const name = initial.props["aria-label"];
+      assert.ok(name);
+      assert.equal(initial.props["aria-pressed"], false);
+      assert.equal(initial.props.children, initialIcon);
+      act(() => initial.props.onClick());
+
+      const pressed = button(pressedTitle);
+      assert.ok(pressed);
+      assert.equal(pressed.props["aria-pressed"], true);
+      assert.equal(pressed.props["aria-label"], name);
+      assert.equal(pressed.props.children, pressedIcon);
+      if (initialTitle === "Mute") assert.equal(stored.get("gv_sound_enabled"), "false");
+    } finally {
+      if (tree) act(() => tree.unmount());
+      for (const [key, value] of Object.entries(previous)) {
+        if (value === undefined) delete globalThis[key];
+        else globalThis[key] = value;
+      }
+    }
+  });
+}
