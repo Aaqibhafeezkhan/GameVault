@@ -4,6 +4,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore } from "../../utils/bestScore";
+import { recordCompletedRun } from "../../utils/gameHistory";
 
 const GameShellContext = createContext(null);
 
@@ -12,6 +13,7 @@ export function useGameShell() {
 }
 
 const MODAL_OVERLAY_Z = 200;
+const RUN_DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -20,6 +22,8 @@ export default function GameShell({ title, children, instructions }) {
   const [round, setRound] = useState(0);
   const latestScoreRef = useRef(0);
   const [gameOver, setGameOver] = useState(false);
+  const [recentRuns, setRecentRuns] = useState([]);
+  const recordedRunRef = useRef(false);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
@@ -61,6 +65,16 @@ export default function GameShell({ title, children, instructions }) {
     setGameOver(false);
     setPaused(false);
   }, []);
+
+  useEffect(() => {
+    if (!gameOver) {
+      recordedRunRef.current = false;
+      return;
+    }
+    if (recordedRunRef.current) return;
+    recordedRunRef.current = true;
+    setRecentRuns(recordCompletedRun(title, score));
+  }, [gameOver, score, title]);
 
   useEffect(() => {
     const handlePauseShortcut = event => {
@@ -286,6 +300,21 @@ export default function GameShell({ title, children, instructions }) {
                   <SModalLabel>SCORE</SModalLabel>
                   {score >= best && score > 0 && <SNewBest>NEW BEST!</SNewBest>}
                   <SModalBest>Best: {best}</SModalBest>
+                  {recentRuns.length > 0 && (
+                    <SRunHistory aria-labelledby="game-shell-recent-runs">
+                      <h3 id="game-shell-recent-runs">Recent runs</h3>
+                      <SRunList aria-label="Recent scores" tabIndex={recentRuns.length > 3 ? 0 : undefined}>
+                        {recentRuns.map(({ score, completedAt }, index) => (
+                          <li key={`${completedAt}-${index}`}>
+                            <strong>{score}</strong>
+                            <time dateTime={new Date(completedAt).toISOString()}>
+                              {RUN_DATE_FORMAT.format(completedAt)}
+                            </time>
+                          </li>
+                        ))}
+                      </SRunList>
+                    </SRunHistory>
+                  )}
                   <SModalActions>
                     <SModalBtn type="button" onClick={handleRestart}>
                       Play Again
@@ -548,6 +577,44 @@ const SModalBest = styled.div`
   font-family: ${theme.font.mono};
   font-size: 0.78rem;
   color: ${theme.colors.textMuted};
+`;
+
+const SRunHistory = styled.section`
+  width: 100%;
+  margin-top: ${theme.space[2]}px;
+  color: ${theme.colors.textMuted};
+  font-size: 0.78rem;
+
+  h3 {
+    margin: 0 0 ${theme.space[1]}px;
+    font-size: inherit;
+    color: ${theme.colors.text};
+  }
+`;
+
+const SRunList = styled.ol`
+  list-style: none;
+  margin: 0;
+  padding: 0 ${theme.space[1]}px;
+  max-height: 5.4rem;
+  overflow-y: auto;
+
+  li {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: ${theme.space[2]}px;
+    padding-block: ${theme.space[1]}px;
+    border-bottom: 1px solid ${theme.colors.border};
+  }
+
+  strong {
+    color: ${theme.colors.text};
+  }
+
+  time {
+    text-align: end;
+  }
 `;
 
 const SModalActions = styled.div`

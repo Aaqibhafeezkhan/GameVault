@@ -1,0 +1,44 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { recordCompletedRun } from "../src/utils/gameHistory.js";
+
+function createStorage() {
+  const entries = new Map();
+  return {
+    getItem: (key) => entries.get(key) ?? null,
+    setItem: (key, value) => entries.set(key, value),
+  };
+}
+
+test("completed runs persist per game and retain only the latest ten", (t) => {
+  const storage = createStorage();
+  let now = 1_800_000_000_000;
+  t.mock.method(Date, "now", () => now++);
+
+  const first = recordCompletedRun("Maze", 42, storage);
+  assert.deepEqual(first, [{ score: 42, completedAt: 1_800_000_000_000 }]);
+  for (let score = 0; score < 12; score++) recordCompletedRun("Snake", score, storage);
+  const saved = JSON.parse(storage.getItem("gv_history_Snake"));
+  assert.deepEqual(saved.map(({ score }) => score), [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]);
+  assert.equal(saved[0].completedAt, 1_800_000_000_012);
+  const revisited = recordCompletedRun("Maze", -5, storage);
+  assert.deepEqual(revisited.slice(1), first);
+  assert.equal(revisited[0].score, -5);
+});
+
+test("malformed or unavailable history does not prevent a completed run", () => {
+  const storage = createStorage();
+  storage.setItem("gv_history_Maze", "{broken");
+  assert.equal(recordCompletedRun("Maze", 6, storage).length, 1);
+  storage.setItem("gv_history_Maze", JSON.stringify([
+    null, { score: 5, completedAt: 1 }, { score: 5, completedAt: Number.MAX_SAFE_INTEGER },
+  ]));
+  assert.deepEqual(recordCompletedRun("Maze", 7, storage).map(({ score }) => score), [7, 5]);
+  assert.equal(recordCompletedRun("Maze", 8, {
+    getItem() { throw new Error("storage blocked"); },
+  })[0].score, 8);
+  assert.deepEqual(recordCompletedRun("Maze", 9, {
+    getItem: storage.getItem,
+    setItem() { throw new Error("quota exceeded"); },
+  }).map(({ score }) => score), [9, 7, 5]);
+});
