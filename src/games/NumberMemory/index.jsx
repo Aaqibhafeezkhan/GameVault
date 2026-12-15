@@ -49,6 +49,7 @@ export default function NumberMemory() {
   );
 
   const start = useCallback(() => {
+    clearTimeout(timeoutRef.current);
     setLives(LIVES);
     setLevel(START_DIGITS);
     setScore(0);
@@ -64,15 +65,15 @@ export default function NumberMemory() {
       const newLevel = level + 1;
       setLevel(newLevel);
       setScore(newLevel - START_DIGITS);
-      setTimeout(() => startRound(newLevel), 800);
+      timeoutRef.current = setTimeout(() => startRound(newLevel), 800);
     } else {
       setFeedback("wrong");
       const newLives = lives - 1;
       setLives(newLives);
       if (newLives <= 0) {
-        setTimeout(() => setGameOver(true), 600);
+        timeoutRef.current = setTimeout(() => setGameOver(true), 600);
       } else {
-        setTimeout(() => startRound(level), 800);
+        timeoutRef.current = setTimeout(() => startRound(level), 800);
       }
     }
     setPhase("feedback");
