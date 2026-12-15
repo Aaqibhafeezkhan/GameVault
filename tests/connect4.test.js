@@ -55,10 +55,16 @@ test("Connect Four finishes a full board through either move handler", async (t)
       const click = (label, index = 0) => act(() => buttons(label)[index].props.onClick());
       const discs = () => tree.root.findAll((node) => Object.hasOwn(node.props, "$win"));
       const filled = () => discs().filter((disc) => disc.props.$player !== null).length;
-      const text = (value) => tree.root.findAllByType("div").some((node) => node.props.children === value);
+      const status = () => {
+        const region = tree.root.findAllByType("div").filter((node) => node.props.role === "status");
+        assert.equal(region.length, 1);
+        assert.equal(region[0].props["aria-atomic"], "true");
+        return region[0].props.children;
+      };
       const tick = (ms) => act(() => t.mock.timers.tick(ms));
 
       click(vsAi ? "Easy" : "vs Human");
+      assert.equal(status(), "P1's turn");
       moves.forEach((column, index) => {
         if (vsAi && index % 2 === 1) {
           const openColumns = discs().slice(0, 7)
@@ -73,14 +79,14 @@ test("Connect Four finishes a full board through either move handler", async (t)
           click("▼", column);
         }
         assert.equal(filled(), index + 1);
+        if (index < moves.length - 1) assert.equal(status(), index % 2 === 0 ? "P2's turn" : "P1's turn");
       });
 
-      assert.equal(text(expected), true);
+      assert.equal(status(), expected);
       assert.equal(discs().filter((disc) => disc.props.$win).length, expected === "Draw" ? 0 : 4);
       assert.deepEqual(finish.mock.calls.map(({ arguments: [over] }) => over), [false, true]);
       click("New Game");
-      assert.equal(text(expected), false);
-      assert.equal(text("P1's turn"), true);
+      assert.equal(status(), "P1's turn");
       assert.equal(filled(), 0);
       assert.equal(finish.mock.calls.at(-1).arguments[0], false);
     });
