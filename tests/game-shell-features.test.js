@@ -11,7 +11,7 @@ const read = path => readFile(new URL(path, import.meta.url), "utf8");
 test("game routes isolate render failures and provide retry and catalog recovery", async () => {
   const app = await read("../src/App.jsx");
   const boundary = await read("../src/components/GameShell/GameErrorBoundary.jsx");
-  assert.match(app, /<GameErrorBoundary gameTitle=\{game\.title\}>/);
+  assert.match(app, /<GameErrorBoundary key=\{game\.slug\} gameTitle=\{game\.title\}>\s*<GameShell\b/);
   assert.match(boundary, /getDerivedStateFromError/);
   assert.match(boundary, /onRetry/);
   assert.match(boundary, /Back to games/);
