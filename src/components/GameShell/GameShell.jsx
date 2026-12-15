@@ -1,5 +1,5 @@
 import { Fragment, createContext, useContext, useState, useCallback, useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -17,6 +17,32 @@ const RUN_DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium"
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Registered before HashRouter installs its own popstate listener so an active
+// game can stop a browser Back/Forward navigation before the route changes.
+let installedHistoryGuard = false;
+let activeHistoryGuard = null;
+
+function installHistoryGuard() {
+  if (installedHistoryGuard || typeof window === "undefined" || typeof window.addEventListener !== "function") return;
+  installedHistoryGuard = true;
+  window.addEventListener("popstate", (event) => {
+    if (activeHistoryGuard) activeHistoryGuard(event);
+  });
+}
+installHistoryGuard();
+
+function currentHashPath() {
+  if (typeof window === "undefined" || !window.location) return null;
+  const hash = window.location.hash || "";
+  return hash.slice(1) || "/";
+}
+
+function currentHistoryIndex() {
+  if (typeof window === "undefined") return null;
+  const index = window.history?.state?.idx;
+  return typeof index === "number" ? index : null;
+}
+
 export default function GameShell({ title, children, instructions }) {
   const [score, setScore] = useState(0);
   const [round, setRound] = useState(0);
@@ -29,8 +55,18 @@ export default function GameShell({ title, children, instructions }) {
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const pendingNavigationRef = useRef(null);
+  const pendingHistoryDeltaRef = useRef(null);
+  const restoringHistoryRef = useRef(false);
+  const allowNextPopStateRef = useRef(false);
+  const historyIndexRef = useRef(currentHistoryIndex());
+  const gameOverRef = useRef(gameOver);
+  gameOverRef.current = gameOver;
   const autoPausedRef = useRef(false);
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentPath = `${location.pathname}${location.search}${location.hash}`;
+  const currentPathRef = useRef(currentPath);
+  currentPathRef.current = currentPath;
   const [best, setBest] = useState(() => getStoredBest(title));
   const modalOpen = paused || gameOver || confirmExitOpen;
   const modalRef = useRef(null);
@@ -146,6 +182,55 @@ export default function GameShell({ title, children, instructions }) {
   }, [gameOver]);
 
   useEffect(() => {
+    installHistoryGuard();
+    historyIndexRef.current = currentHistoryIndex();
+
+    const handlePopState = (event) => {
+      if (allowNextPopStateRef.current) {
+        allowNextPopStateRef.current = false;
+        return;
+      }
+      if (restoringHistoryRef.current) {
+        restoringHistoryRef.current = false;
+        event.stopImmediatePropagation?.();
+        historyIndexRef.current = currentHistoryIndex();
+        return;
+      }
+      if (gameOverRef.current) {
+        historyIndexRef.current = currentHistoryIndex();
+        return;
+      }
+      const nextPath = currentHashPath();
+      const previousPath = currentPathRef.current;
+      if (!nextPath || nextPath === previousPath) {
+        historyIndexRef.current = currentHistoryIndex();
+        return;
+      }
+      const nextIndex = currentHistoryIndex();
+      const previousIndex = historyIndexRef.current;
+      let delta = nextIndex !== null && previousIndex !== null ? nextIndex - previousIndex : null;
+      if (delta === 0) delta = null;
+
+      // Keep HashRouter from handling this popstate until the user confirms.
+      event.stopImmediatePropagation?.();
+      if (delta !== null && typeof window.history?.go === "function") {
+        restoringHistoryRef.current = true;
+        window.history.go(-delta);
+      } else if (typeof window.history?.replaceState === "function" && previousPath) {
+        window.history.replaceState(window.history.state, "", `#${previousPath}`);
+      }
+      pendingNavigationRef.current = nextPath;
+      pendingHistoryDeltaRef.current = delta;
+      setConfirmExitOpen(true);
+    };
+
+    activeHistoryGuard = handlePopState;
+    return () => {
+      if (activeHistoryGuard === handlePopState) activeHistoryGuard = null;
+    };
+  }, []);
+
+  useEffect(() => {
     if (!modalOpen) return undefined;
 
     returnFocusRef.current = document.activeElement;
@@ -157,6 +242,7 @@ export default function GameShell({ title, children, instructions }) {
       if (event.key === "Escape" && confirmExitOpen) {
         event.preventDefault();
         pendingNavigationRef.current = null;
+        pendingHistoryDeltaRef.current = null;
         setConfirmExitOpen(false);
         return;
       }
@@ -188,15 +274,20 @@ export default function GameShell({ title, children, instructions }) {
     return () => {
       document.removeEventListener("keydown", handleKeyDown);
       const target = returnFocusRef.current;
-      if (target instanceof HTMLElement && target.isConnected) target.focus();
+      if (typeof HTMLElement !== "undefined" && target instanceof HTMLElement && target.isConnected) target.focus();
     };
   }, [modalOpen, confirmExitOpen]);
 
   const confirmExit = useCallback(() => {
     const destination = pendingNavigationRef.current;
+    const historyDelta = pendingHistoryDeltaRef.current;
     pendingNavigationRef.current = null;
+    pendingHistoryDeltaRef.current = null;
     setConfirmExitOpen(false);
-    if (destination) navigate(destination);
+    if (historyDelta !== null && typeof window.history?.go === "function") {
+      allowNextPopStateRef.current = true;
+      window.history.go(historyDelta);
+    } else if (destination) navigate(destination);
   }, [navigate]);
 
   const ctx = {
@@ -331,6 +422,7 @@ export default function GameShell({ title, children, instructions }) {
                   <SModalActions>
                     <SModalBtn type="button" $secondary onClick={() => {
                       pendingNavigationRef.current = null;
+                      pendingHistoryDeltaRef.current = null;
                       setConfirmExitOpen(false);
                     }}>
                       Stay
