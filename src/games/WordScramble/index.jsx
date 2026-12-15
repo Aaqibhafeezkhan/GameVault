@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useEffect } from "react";
 import styled from "styled-components";
 import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
@@ -41,6 +41,9 @@ export default function WordScramble() {
     stop: stopTimer,
     reset: resetTimer,
   } = useTimer(true, 30);
+
+  // Restarting the GameShell unmounts this round without stopping it first.
+  useEffect(() => stopTimer, [stopTimer]);
 
   const nextWord = useCallback(
     (wordList, i, diff) => {

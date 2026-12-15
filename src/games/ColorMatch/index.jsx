@@ -43,6 +43,9 @@ export default function ColorMatch() {
     reset: resetTimer,
   } = useTimer(true, GAME_DURATION);
 
+  // Restarting the GameShell unmounts this round without stopping it first.
+  useEffect(() => stopTimer, [stopTimer]);
+
   const nextRound = useCallback((sc) => {
     setRound(generateRound(sc));
     setSelected(null);

@@ -77,7 +77,7 @@ test("GameShell can restart a completed Wordle round without leaving its route",
   }
 });
 
-for (const { game, difficulty, cards, delays, prepare, restart = "Restart game" } of [
+for (const { game, difficulty, cards, delays = [], prepare, activeInterval = false, restart = "Restart game" } of [
   { game: "SimonSays", difficulty: "Easy", delays: [500, 900, 1100] },
   { game: "MemoryGame", difficulty: "Easy — 4×4", cards: [0, 1], delays: [400] },
   { game: "MemoryGame", difficulty: "Easy — 4×4", cards: [0, 2], delays: [1000] },
@@ -93,6 +93,8 @@ for (const { game, difficulty, cards, delays, prepare, restart = "Restart game" 
   { game: "QuizGame", difficulty: "Easy", delays: [1200], prepare: ({ option }) => option(0) },
   { game: "MathChallenge", difficulty: /^Easy /, delays: [1000], prepare: ({ type, press }) => { type("1"); press("OK"); } },
   { game: "TriviaQuiz", difficulty: "All", delays: [1300], prepare: ({ option }) => option(0) },
+  { game: "WordScramble", difficulty: /^Easy /, activeInterval: true },
+  { game: "ColorMatch", difficulty: "Easy", activeInterval: true },
   { game: "WordScramble", difficulty: /^Easy /, delays: [1000], prepare: ({ press }) => press("Skip") },
   { game: "WordScramble", difficulty: /^Easy /, delays: [1200], prepare: ({ type, press }) => { type("test"); press("Go"); } },
   { game: "SimonColor", difficulty: "Start", delays: [600] },
@@ -105,7 +107,8 @@ for (const { game, difficulty, cards, delays, prepare, restart = "Restart game" 
   { game: "ColorMatch", difficulty: "Easy", delays: [700], prepare: ({ tiles }) => act(() => tiles()[0].props.onClick()) },
   { game: "ReactionTest", delays: [500], prepare: ({ tiles }) => { act(() => tiles()[0].props.onClick()); act(() => tiles()[0].props.onClick()); } },
 ]) {
-  test(`GameShell restart cancels pending ${game} timers (${delays.join(", ")} ms, ${restart})`, async (t) => {
+  const timing = activeInterval ? "active countdown" : `${delays.join(", ")} ms`;
+  test(`GameShell restart cancels pending ${game} timers (${timing}, ${restart})`, async (t) => {
     const server = await createServer({
       server: { middlewareMode: true, hmr: false },
       appType: "custom",
@@ -141,10 +144,13 @@ for (const { game, difficulty, cards, delays, prepare, restart = "Restart game" 
       return handle;
     });
     t.mock.method(globalThis, "clearTimeout", (handle) => timers.delete(handle));
-    // Existing shared countdowns are handled in a separate PR. Don't let
-    // a baseline failure leave a real interval alive in the test runner.
-    t.mock.method(globalThis, "setInterval", () => ({}));
-    t.mock.method(globalThis, "clearInterval", () => {});
+    const intervals = new Set();
+    t.mock.method(globalThis, "setInterval", () => {
+      const handle = {};
+      intervals.add(handle);
+      return handle;
+    });
+    const clearIntervalMock = t.mock.method(globalThis, "clearInterval", (handle) => intervals.delete(handle));
 
     let tree;
     try {
@@ -183,7 +189,20 @@ for (const { game, difficulty, cards, delays, prepare, restart = "Restart game" 
       const pending = [...timers].filter(([, timer]) => delays.includes(timer.delay));
       assert.deepEqual(pending.map(([, timer]) => timer.delay), delays, "round really scheduled the callbacks");
 
+      const [previousInterval] = intervals;
+      if (activeInterval) assert.equal(intervals.size, 1, "the round starts exactly one countdown");
+
       press(restart);
+      if (activeInterval) {
+        assert.ok(clearIntervalMock.mock.calls.some(({ arguments: [cleared] }) => cleared === previousInterval),
+          "restart clears the exact interval from the old round");
+        assert.equal(intervals.size, 0, "no countdown remains on the difficulty screen");
+        press(difficulty);
+        assert.equal(intervals.size, 1, "starting the next round leaves exactly one live countdown");
+        assert.ok(!intervals.has(previousInterval), "the next round owns a different interval");
+        press(restart);
+        assert.equal(intervals.size, 0, "restarting again clears the new countdown too");
+      }
       if (difficulty) assert.ok(button(difficulty), "restart returned to the difficulty picker");
       else assert.equal(shell.score, 0, "restart reset the board and score");
       act(() => {
