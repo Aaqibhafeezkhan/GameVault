@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { COLS, ROWS, randomGem, createBoard } from "./board.js";
@@ -75,6 +76,7 @@ function processMatches(board) {
 }
 
 export default function Match3() {
+  const { scheduleTimeout } = useGameTimeouts();
   const [board, setBoard] = useState(createBoard);
   const [selected, setSelected] = useState(null);
   const [focusIndex, setFocusIndex] = useState(0);
@@ -119,7 +121,7 @@ export default function Match3() {
           return;
         }
         totalScore += cnt * 10 * mult;
-        setTimeout(() => {
+        scheduleTimeout(() => {
           setBoard(next2);
           runCascade(next2, mult + 1);
         }, 200);
@@ -127,9 +129,9 @@ export default function Match3() {
 
       totalScore += count * 10;
       setBoard(next);
-      setTimeout(() => runCascade(next, 2), 200);
+      scheduleTimeout(() => runCascade(next, 2), 200);
     },
-    [board, selected, setScore],
+    [board, selected, setScore, scheduleTimeout],
   );
 
   function moveFocus(event, row, column) {

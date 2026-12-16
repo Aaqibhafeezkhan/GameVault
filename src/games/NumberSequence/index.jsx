@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { NUMBER_SEQUENCES } from "../../utils/triviaBank";
@@ -7,6 +8,7 @@ import { NUMBER_SEQUENCES } from "../../utils/triviaBank";
 const PER_ROUND = 12;
 
 export default function NumberSequence() {
+  const { scheduleTimeout } = useGameTimeouts();
   const [difficulty, setDifficulty] = useState(null);
   const [problems, setProblems] = useState([]);
   const [idx, setIdx] = useState(0);
@@ -42,7 +44,7 @@ export default function NumberSequence() {
         text: `✗ Answer was: ${q.answer}. Pattern: ${q.explanation}`,
       });
     }
-    setTimeout(() => {
+    scheduleTimeout(() => {
       const next = idx + 1;
       if (next >= problems.length) {
         setGameOver(true);
@@ -52,7 +54,7 @@ export default function NumberSequence() {
       setFeedback(null);
       setInput("");
     }, 1800);
-  }, [problems, idx, input, setScore, setGameOver]);
+  }, [problems, idx, input, setScore, setGameOver, scheduleTimeout]);
 
   const hint = useCallback(() => {
     if (hints <= 0) return;

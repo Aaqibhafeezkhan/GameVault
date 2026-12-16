@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from "react";
 import styled, { keyframes } from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -10,6 +11,7 @@ const MAX_DELAY_MS = 4000;
 const EARLY_PENALTY_MS = 1000;
 
 export default function ReactionTest() {
+  const { scheduleTimeout, cancelTimeout } = useGameTimeouts();
   const [phase, setPhase] = useState("idle");
   const [times, setTimes] = useState([]);
   const [round, setRound] = useState(0);
@@ -21,11 +23,11 @@ export default function ReactionTest() {
   const startRound = useCallback(() => {
     setPhase("waiting");
     const delay = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
-    timerRef.current = setTimeout(() => {
+    timerRef.current = scheduleTimeout(() => {
       setPhase("ready");
       startRef.current = Date.now();
     }, delay);
-  }, []);
+  }, [scheduleTimeout]);
 
   const handleClick = useCallback(() => {
     if (phase === "idle" || phase === "done") {
@@ -35,7 +37,7 @@ export default function ReactionTest() {
       return;
     }
     if (phase === "waiting") {
-      clearTimeout(timerRef.current);
+      cancelTimeout(timerRef.current);
       const penaltyMs = EARLY_PENALTY_MS;
       const newTimes = [...times, penaltyMs];
       setTimes(newTimes);
@@ -44,7 +46,7 @@ export default function ReactionTest() {
       if (newRound >= ROUNDS) {
         finishGame(newTimes);
       } else {
-        setTimeout(startRound, 500);
+        scheduleTimeout(startRound, 500);
       }
       return;
     }
@@ -58,10 +60,10 @@ export default function ReactionTest() {
       if (newRound >= ROUNDS) {
         finishGame(newTimes);
       } else {
-        setTimeout(startRound, 800);
+        scheduleTimeout(startRound, 800);
       }
     }
-  }, [phase, times, round, startRound]); // eslint-disable-line
+  }, [phase, times, round, startRound, cancelTimeout, scheduleTimeout]); // eslint-disable-line
 
   const finishGame = useCallback(
     (allTimes) => {
