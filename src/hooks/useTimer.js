@@ -35,6 +35,9 @@ export function useTimer(countDown = false, initialSeconds = 0) {
     [initialSeconds],
   );
 
+  // Stop a running timer when the component using this hook unmounts.
+  // Safe when the timer was never started or was already stopped:
+  // clearInterval(null) is a no-op and intervalRef is already null.
   useEffect(() => {
     return () => {
       clearInterval(intervalRef.current);
