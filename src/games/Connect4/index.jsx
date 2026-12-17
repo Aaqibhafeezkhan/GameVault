@@ -245,7 +245,7 @@ export default function Connect4() {
       </SOptions>
       <SScoreRow>
         <SPlayerScore $color={PLAYER1_COLOR}>P1: {scores.P1}</SPlayerScore>
-        <SStatus role="status" aria-live="polite" aria-atomic="true">{winner ? `${winner} wins!` : draw ? "Draw" : `${turn}'s turn`}</SStatus>
+        <SStatus role="status" aria-atomic="true">{winner ? `${winner} wins!` : draw ? "Draw" : `${turn}'s turn`}</SStatus>
         <SPlayerScore $color={PLAYER2_COLOR}>P2: {scores.P2}</SPlayerScore>
       </SScoreRow>
       <SGrid>

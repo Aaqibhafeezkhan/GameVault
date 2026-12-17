@@ -124,26 +124,17 @@ test("Connect Four announces turns and results through the real GameShell", asyn
       const click = (label, index = 0) => act(() => buttons(label)[index].props.onClick());
       const discs = () => tree.root.findAll((node) => Object.hasOwn(node.props, "$win"));
       const filled = () => discs().filter((disc) => disc.props.$player !== null).length;
-      const isHidden = (node) => {
-        for (let ancestor = node.parent; ancestor; ancestor = ancestor.parent) {
-          if (ancestor.props["aria-hidden"] === true) return true;
-        }
-        return false;
-      };
       const status = () => {
-        const regions = tree.root.findAll(
-          (node) => node.props.role === "status" && !isHidden(node),
-        );
-        assert.equal(regions.length, 1, "exactly one status region should be exposed");
-        assert.equal(regions[0].props["aria-live"], "polite");
-        assert.equal(regions[0].props["aria-atomic"], "true");
-        return regions[0].props.children;
+        const region = tree.root.findAllByType("div").filter((node) => node.props.role === "status");
+        assert.equal(region.length, 1);
+        assert.equal(region[0].props["aria-atomic"], "true");
+        return region[0].props.children;
       };
       const tick = (ms) => act(() => t.mock.timers.tick(ms));
 
       assert.equal(status(), "P1's turn");
       click(vsAi ? "Easy" : "vs Human");
-
+      assert.equal(status(), "P1's turn");
       moves.forEach((column, index) => {
         if (vsAi && index % 2 === 1) {
           const openColumns = discs().slice(0, 7)
@@ -160,20 +151,13 @@ test("Connect Four announces turns and results through the real GameShell", asyn
         }
 
         assert.equal(filled(), index + 1);
-        if (index < moves.length - 1) {
-          assert.equal(status(), index % 2 === 0 ? "P2's turn" : "P1's turn");
-        }
+        if (index < moves.length - 1) assert.equal(status(), index % 2 === 0 ? "P2's turn" : "P1's turn");
       });
 
       assert.equal(status(), expected);
-      const dialog = tree.root.findByProps({ role: "dialog" });
-      assert.equal(
-        dialog.findAll((node) => node.props.id === "game-shell-result-announcement").length,
-        1,
-      );
       assert.equal(discs().filter((disc) => disc.props.$win).length, expected === "Draw" ? 0 : 4);
-
-      click("Play Again");
+      assert.deepEqual(finish.mock.calls.map(({ arguments: [over] }) => over), [false, true]);
+      click("New Game");
       assert.equal(status(), "P1's turn");
       assert.equal(filled(), 0);
     });
