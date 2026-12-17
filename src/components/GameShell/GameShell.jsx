@@ -48,6 +48,7 @@ export default function GameShell({ title, children, instructions }) {
   const [round, setRound] = useState(0);
   const latestScoreRef = useRef(0);
   const [gameOver, setGameOver] = useState(false);
+  const [statusAnnouncement, setStatusAnnouncement] = useState("");
   const [recentRuns, setRecentRuns] = useState([]);
   const recordedRunRef = useRef(false);
   const [paused, setPaused] = useState(false);
@@ -91,6 +92,7 @@ export default function GameShell({ title, children, instructions }) {
     const nextGameOver = typeof val === "function" ? val(gameOver) : val;
     setGameOver(nextGameOver);
     if (nextGameOver) setPaused(true);
+    else setStatusAnnouncement("");
   }, [gameOver]);
 
   const handleRestart = useCallback(() => {
@@ -99,6 +101,7 @@ export default function GameShell({ title, children, instructions }) {
     setRound((previous) => previous + 1);
     setScore(0);
     setGameOver(false);
+    setStatusAnnouncement("");
     setPaused(false);
   }, []);
 
@@ -296,6 +299,7 @@ export default function GameShell({ title, children, instructions }) {
     best,
     gameOver,
     setGameOver: handleSetGameOver,
+    setStatusAnnouncement,
     paused,
     modalOpen,
     setPaused,
@@ -387,6 +391,16 @@ export default function GameShell({ title, children, instructions }) {
                 <>
                   <SModalEyebrow>ROUND COMPLETE</SModalEyebrow>
                   <SModalTitle id="game-shell-dialog-title">Game Over</SModalTitle>
+                  {statusAnnouncement && (
+                    <SModalStatus
+                      id="game-shell-result-announcement"
+                      role="status"
+                      aria-live="polite"
+                      aria-atomic="true"
+                    >
+                      {statusAnnouncement}
+                    </SModalStatus>
+                  )}
                   <SModalScore>{score}</SModalScore>
                   <SModalLabel>SCORE</SModalLabel>
                   {score >= best && score > 0 && <SNewBest>NEW BEST!</SNewBest>}
@@ -639,6 +653,14 @@ const SModalTitle = styled.h2`
   font-family: ${theme.font.display};
   font-size: 1.6rem;
   color: ${theme.colors.text};
+`;
+
+const SModalStatus = styled.div`
+  font-family: ${theme.font.mono};
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: ${theme.colors.accent};
+  text-align: center;
 `;
 
 const SModalScore = styled.div`
