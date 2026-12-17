@@ -128,15 +128,19 @@ export default function Wordle() {
     [gameOver, current, submitGuess],
   );
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Enter") submitGuess();
-      else if (e.key === "Backspace") appendLetter("⌫");
-      else if (/^[a-zA-Z]$/.test(e.key)) appendLetter(e.key.toUpperCase());
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [submitGuess, appendLetter]);
+  const handleBoardKey = (event) => {
+    if (
+      event.target !== event.currentTarget || event.defaultPrevented ||
+      event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey
+    ) return;
+
+    const { key } = event;
+    if (key !== "Enter" && key !== "Backspace" && !/^[a-zA-Z]$/.test(key)) return;
+    event.preventDefault();
+    // Keep gameplay letters such as P from also triggering the shell's shortcuts.
+    event.stopPropagation();
+    appendLetter(key === "Backspace" ? "⌫" : key.toUpperCase());
+  };
 
   const STATE_COLORS = {
     correct: theme.colors.success,
@@ -147,7 +151,7 @@ export default function Wordle() {
 
   return (
     <SWrapper>
-      <SBoard>
+      <SBoard role="region" aria-label="Wordle board" tabIndex={0} onKeyDown={handleBoardKey}>
         {Array.from({ length: MAX_GUESSES }, (_, i) => {
           const guess = guesses[i];
           const isActive = i === guesses.length;
@@ -205,6 +209,10 @@ const SBoard = styled.div`
   display: flex;
   flex-direction: column;
   gap: 4px;
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 4px;
+  }
 `;
 const SRow = styled.div`
   display: flex;
