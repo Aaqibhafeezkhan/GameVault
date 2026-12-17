@@ -5,6 +5,21 @@ export const BLACK = 2;
 export const RED_KING = 3;
 export const BLACK_KING = 4;
 
+export function initialBoard() {
+  const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
+  for (let r = 0; r < 3; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if ((r + c) % 2 === 1) board[r][c] = BLACK;
+    }
+  }
+  for (let r = 5; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      if ((r + c) % 2 === 1) board[r][c] = RED;
+    }
+  }
+  return board;
+}
+
 export function getValidMoves(board, player) {
   const moves = [];
   const isKing = (piece) => piece === RED_KING || piece === BLACK_KING;
@@ -57,4 +72,10 @@ export function getValidMoves(board, player) {
   // If jumps are available, must take a jump (simplified requirement)
   const jumps = moves.filter((m) => m.jump);
   return jumps.length > 0 ? jumps : moves;
+}
+
+export function getCaptureContinuations(board, player, [row, col]) {
+  return getValidMoves(board, player).filter(
+    (move) => move.jump && move.from[0] === row && move.from[1] === col,
+  );
 }

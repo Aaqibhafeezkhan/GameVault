@@ -3,21 +3,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 
-import { SIZE, EMPTY, RED, BLACK, RED_KING, BLACK_KING, getValidMoves } from "./rules.js";
-function initialBoard() {
-  const board = Array.from({ length: SIZE }, () => Array(SIZE).fill(EMPTY));
-  for (let r = 0; r < 3; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if ((r + c) % 2 === 1) board[r][c] = BLACK;
-    }
-  }
-  for (let r = 5; r < SIZE; r++) {
-    for (let c = 0; c < SIZE; c++) {
-      if ((r + c) % 2 === 1) board[r][c] = RED;
-    }
-  }
-  return board;
-}
+import { SIZE, EMPTY, RED, BLACK, RED_KING, BLACK_KING, initialBoard, getValidMoves, getCaptureContinuations } from "./rules.js";
 
 function applyMove(board, move, player) {
   const newBoard = board.map((row) => [...row]);
@@ -32,6 +18,14 @@ function applyMove(board, move, player) {
   newBoard[move.to[0]][move.to[1]] = newPiece;
   if (move.jump) newBoard[move.jump[0]][move.jump[1]] = EMPTY;
   return newBoard;
+}
+
+function nextCaptures(board, move, nextBoard, player) {
+  const [fromRow, fromCol] = move.from;
+  const [toRow, toCol] = move.to;
+  // Reaching the king row finishes a man's turn.
+  if (!move.jump || board[fromRow][fromCol] !== nextBoard[toRow][toCol]) return [];
+  return getCaptureContinuations(nextBoard, player, move.to);
 }
 
 // Very basic random AI
@@ -63,6 +57,7 @@ function checkWin(board) {
 export default function Checkers() {
   const [board, setBoard] = useState(initialBoard);
   const [selected, setSelected] = useState(null);
+  const [captureFrom, setCaptureFrom] = useState(null);
   const [turn, setTurn] = useState(RED); // RED is player
   const [winner, setWinner] = useState(null);
   const { setScore, setGameOver } = useGameShell();
@@ -73,7 +68,9 @@ export default function Checkers() {
   }, []);
   useEffect(() => cancelAiMove, [cancelAiMove]);
 
-  const validMoves = getValidMoves(board, RED);
+  const validMoves = captureFrom
+    ? getCaptureContinuations(board, RED, captureFrom)
+    : getValidMoves(board, RED);
 
   const handleSquareClick = useCallback(
     (r, c) => {
@@ -99,12 +96,17 @@ export default function Checkers() {
             m.to[1] === c,
         );
         if (move) {
-          let newBoard = applyMove(board, move, RED);
+          const newBoard = applyMove(board, move, RED);
           setBoard(newBoard);
-          setSelected(null);
           setScore((s) => s + (move.jump ? 50 : 10));
 
-          // Basic multi-jump check omitted for simplicity, turn passes immediately
+          if (nextCaptures(board, move, newBoard, RED).length > 0) {
+            setCaptureFrom(move.to);
+            setSelected(move.to);
+            return;
+          }
+          setCaptureFrom(null);
+          setSelected(null);
           const winResult = checkWin(newBoard);
           if (winResult) {
             setWinner(winResult);
@@ -114,9 +116,15 @@ export default function Checkers() {
             setTurn(BLACK);
             aiTimeout.current = setTimeout(() => {
               aiTimeout.current = null;
-              const aiMove = makeAiMove(newBoard);
+              let aiMove = makeAiMove(newBoard);
               if (aiMove) {
-                const boardAfterAi = applyMove(newBoard, aiMove, BLACK);
+                let boardAfterAi = newBoard;
+                while (aiMove) {
+                  const nextBoard = applyMove(boardAfterAi, aiMove, BLACK);
+                  const continuations = nextCaptures(boardAfterAi, aiMove, nextBoard, BLACK);
+                  boardAfterAi = nextBoard;
+                  aiMove = continuations[Math.floor(Math.random() * continuations.length)];
+                }
                 setBoard(boardAfterAi);
                 const nextWin = checkWin(boardAfterAi);
                 if (nextWin) {
@@ -142,6 +150,7 @@ export default function Checkers() {
     cancelAiMove();
     setBoard(initialBoard());
     setSelected(null);
+    setCaptureFrom(null);
     setTurn(RED);
     setWinner(null);
     setScore(0);
