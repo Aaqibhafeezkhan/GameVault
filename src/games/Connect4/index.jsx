@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 
@@ -103,14 +104,16 @@ function getAIMove(board, difficulty) {
 }
 
 export default function Connect4() {
+  const { scheduleTimeout, cancelAllTimeouts } = useGameTimeouts();
   const [board, setBoard] = useState(createBoard());
   const [turn, setTurn] = useState(P1);
   const [winner, setWinner] = useState(null);
+  const [draw, setDraw] = useState(false);
   const [winCells, setWinCells] = useState([]);
   const [mode, setMode] = useState("ai");
   const [difficulty, setDifficulty] = useState("Medium");
   const [scores, setScores] = useState({ P1: 0, P2: 0 });
-  const { setScore, setGameOver } = useGameShell();
+  const { setScore, setGameOver, setStatusAnnouncement } = useGameShell();
 
   const drop = useCallback((col, board, player) => {
     for (let r = ROWS - 1; r >= 0; r--) {
@@ -125,7 +128,7 @@ export default function Connect4() {
 
   const handleDrop = useCallback(
     (col) => {
-      if (winner || board[0][col] !== EMPTY) return;
+      if (winner || draw || (mode === "ai" && turn === P2) || board[0][col] !== EMPTY) return;
       const nb = drop(col, board, turn);
       if (!nb) return;
       const result = checkWinner(nb);
@@ -135,11 +138,14 @@ export default function Connect4() {
         setWinCells(result.cells);
         setScores((s) => ({ ...s, [result.winner]: s[result.winner] + 1 }));
         setScore(scores[result.winner] + 1);
+        setStatusAnnouncement(`${result.winner} wins!`);
         setGameOver(true);
         return;
       }
-      if (nb.every((row) => row.every(Boolean))) {
+      if (nb[0].every(Boolean)) {
         setBoard(nb);
+        setDraw(true);
+        setStatusAnnouncement("Draw");
         setGameOver(true);
         return;
       }
@@ -148,7 +154,7 @@ export default function Connect4() {
       setTurn(nextTurn);
 
       if (mode === "ai" && nextTurn === P2) {
-        setTimeout(() => {
+        scheduleTimeout(() => {
           const aiCol = getAIMove(nb, difficulty);
           if (aiCol === null) return;
           const aib = drop(aiCol, nb, P2);
@@ -162,6 +168,12 @@ export default function Connect4() {
               ...s,
               [aiResult.winner]: s[aiResult.winner] + 1,
             }));
+            setStatusAnnouncement(`${aiResult.winner} wins!`);
+            setGameOver(true);
+          } else if (aib[0].every(Boolean)) {
+            setBoard(aib);
+            setDraw(true);
+            setStatusAnnouncement("Draw");
             setGameOver(true);
           } else {
             setBoard(aib);
@@ -172,8 +184,10 @@ export default function Connect4() {
     },
     [
       board,
+      scheduleTimeout,
       turn,
       winner,
+      draw,
       mode,
       difficulty,
       drop,
@@ -184,12 +198,14 @@ export default function Connect4() {
   );
 
   const reset = useCallback(() => {
+    cancelAllTimeouts();
     setBoard(createBoard());
     setTurn(P1);
     setWinner(null);
+    setDraw(false);
     setWinCells([]);
     setGameOver(false);
-  }, [setGameOver]);
+  }, [setGameOver, cancelAllTimeouts]);
 
   const isWinCell = (r, c) => winCells.some(([wr, wc]) => wr === r && wc === c);
 
@@ -229,7 +245,7 @@ export default function Connect4() {
       </SOptions>
       <SScoreRow>
         <SPlayerScore $color={PLAYER1_COLOR}>P1: {scores.P1}</SPlayerScore>
-        <SStatus>{winner ? `${winner} wins!` : `${turn}'s turn`}</SStatus>
+        <SStatus role="status" aria-live="polite" aria-atomic="true">{winner ? `${winner} wins!` : draw ? "Draw" : `${turn}'s turn`}</SStatus>
         <SPlayerScore $color={PLAYER2_COLOR}>P2: {scores.P2}</SPlayerScore>
       </SScoreRow>
       <SGrid>
@@ -249,7 +265,7 @@ export default function Connect4() {
           )),
         )}
       </SGrid>
-      {winner && <SBtn onClick={reset}>New Game</SBtn>}
+      {(winner || draw) && <SBtn onClick={reset}>New Game</SBtn>}
     </SWrapper>
   );
 }

@@ -1,5 +1,6 @@
 import { useState, useCallback } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { TRIVIA_QUESTIONS } from "../../utils/triviaBank";
@@ -17,6 +18,7 @@ function buildQuestions() {
 }
 
 export default function TriviaQuiz() {
+  const { scheduleTimeout } = useGameTimeouts();
   const [category, setCategory] = useState("All");
   const [questions, setQuestions] = useState([]);
   const [idx, setIdx] = useState(0);
@@ -58,8 +60,8 @@ export default function TriviaQuiz() {
     setChosen("__timeout__");
     stopTimer();
     setFeedback({ ok: false, text: `⏱ Time! Answer: ${q.a}` });
-    setTimeout(() => proceed(), 1500);
-  }, [questions, idx, started, chosen, stopTimer]);
+    scheduleTimeout(() => proceed(), 1500);
+  }, [questions, idx, started, chosen, stopTimer, scheduleTimeout]);
 
   const proceed = useCallback(() => {
     const next = idx + 1;
@@ -85,9 +87,9 @@ export default function TriviaQuiz() {
         setScore((s) => s + elapsed * 5);
         setFeedback({ ok: true, text: `✓ Correct! +${elapsed * 5}` });
       } else setFeedback({ ok: false, text: `✗ Answer: ${q.a}` });
-      setTimeout(() => proceed(), 1300);
+      scheduleTimeout(() => proceed(), 1300);
     },
-    [chosen, questions, idx, elapsed, stopTimer, setScore, proceed],
+    [chosen, questions, idx, elapsed, stopTimer, setScore, proceed, scheduleTimeout],
   );
 
   if (!started) {

@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef, useEffect } from "react";
 import styled, { keyframes } from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 
@@ -13,6 +14,7 @@ const COLORS = [
 ];
 
 export default function SimonColorExt() {
+  const { scheduleTimeout, cancelAllTimeouts } = useGameTimeouts();
   const [sequence, setSequence] = useState([]);
   const [playerIdx, setPlayerIdx] = useState(0);
   const [phase, setPhase] = useState("idle"); // idle, showing, input, gameover
@@ -33,22 +35,23 @@ export default function SimonColorExt() {
         return;
       }
       setActiveBtn(newSeq[idx]);
-      setTimeout(() => {
+      scheduleTimeout(() => {
         setActiveBtn(null);
         idx++;
-        setTimeout(showNext, 200); // Brief gap between flashing same color twice
+        scheduleTimeout(showNext, 200); // Brief gap between flashing same color twice
       }, 500); // Flash duration
     };
 
-    setTimeout(showNext, 600); // Initial delay
-  }, []);
+    scheduleTimeout(showNext, 600); // Initial delay
+  }, [scheduleTimeout]);
 
   const start = useCallback(() => {
+    cancelAllTimeouts();
     setScore(0);
     setGameOver(false);
     const firstColor = Math.floor(Math.random() * COLORS.length);
     startRound([firstColor]);
-  }, [setScore, setGameOver, startRound]);
+  }, [setScore, setGameOver, startRound, cancelAllTimeouts]);
 
   const handleInput = useCallback(
     (colorId) => {
@@ -56,7 +59,7 @@ export default function SimonColorExt() {
 
       // Visual feedback
       setActiveBtn(colorId);
-      setTimeout(() => setActiveBtn(null), 200);
+      scheduleTimeout(() => setActiveBtn(null), 200);
 
       if (colorId === sequence[playerIdx]) {
         // Correct
@@ -66,7 +69,7 @@ export default function SimonColorExt() {
 
         if (nextIdx === sequence.length) {
           setPhase("showing"); // Prevent early clicks
-          setTimeout(() => {
+          scheduleTimeout(() => {
             const nextColor = Math.floor(Math.random() * COLORS.length);
             startRound([...sequence, nextColor]);
           }, 800);
@@ -77,7 +80,7 @@ export default function SimonColorExt() {
         setGameOver(true);
       }
     },
-    [phase, sequence, playerIdx, setScore, setGameOver, startRound],
+    [phase, sequence, playerIdx, setScore, setGameOver, startRound, scheduleTimeout],
   );
 
   if (phase === "idle") {

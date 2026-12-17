@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { MATH_PROBLEMS } from "../../utils/triviaBank";
@@ -15,6 +16,7 @@ function buildProblems(diff) {
 }
 
 export default function MathChallenge() {
+  const { scheduleTimeout } = useGameTimeouts();
   const [difficulty, setDifficulty] = useState(null);
   const [problems, setProblems] = useState([]);
   const [idx, setIdx] = useState(0);
@@ -77,7 +79,7 @@ export default function MathChallenge() {
               : `✗ Answer: ${q?.answer}`,
         });
       }
-      setTimeout(() => {
+      scheduleTimeout(() => {
         const next = idx + 1;
         if (next >= problems.length) {
           setGameOver(true);
@@ -91,6 +93,7 @@ export default function MathChallenge() {
     },
     [
       problems,
+      scheduleTimeout,
       idx,
       elapsed,
       streak,

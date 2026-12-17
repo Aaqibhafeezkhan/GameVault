@@ -17,6 +17,15 @@ test('every catalog slug has exactly one lazy component registration', async () 
 
 test('unknown game paths render an explicit fallback', async () => {
   const source = await readFile(new URL('../src/App.jsx', import.meta.url), 'utf8');
-  assert.match(source, /path="\/game\/:slug"/);
+  const catalogRoute = source.indexOf('path={`/game/${game.slug}`}');
+  const fallbackRoutes = [...source.matchAll(/path="\/game\/:slug" element=\{<UnknownGameRoute \/>\}/g)];
+  assert.ok(catalogRoute >= 0);
+  assert.equal(fallbackRoutes.length, 1);
+  assert.ok(fallbackRoutes[0].index > catalogRoute);
   assert.match(source, /Game not found/);
+});
+
+test('the navbar game count uses the catalog length', async () => {
+  const source = await readFile(new URL('../src/components/Navbar/Navbar.jsx', import.meta.url), 'utf8');
+  assert.match(source, /<SCount>\{gamesData\.length\} GAMES<\/SCount>/);
 });

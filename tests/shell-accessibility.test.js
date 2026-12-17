@@ -17,3 +17,10 @@ test('pause shortcut ignores text inputs and is documented in shared game guidan
   assert.match(source, /\["INPUT", "TEXTAREA", "SELECT", "BUTTON"\]/);
   assert.match(source, /Press P to pause or resume/);
 });
+
+test('category filters keep compact touch targets on small or touch screens', async () => {
+  const source = await readFile(new URL('../src/components/HomePage/HomePage.jsx', import.meta.url), 'utf8');
+  const buttonStyles = source.match(/const SFilterBtn = styled\.button`([\s\S]*?)`;/)?.[1];
+  assert.ok(buttonStyles, 'category filter button styles must exist');
+  assert.match(buttonStyles, /@media \(max-width: 420px\), \(pointer: coarse\)\s*\{[^}]*min-height: 44px;/);
+});

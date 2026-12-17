@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { TRIVIA_QUESTIONS } from "../../utils/triviaBank";
@@ -14,6 +15,7 @@ function buildQuestions() {
 }
 
 export default function QuizGame() {
+  const { scheduleTimeout } = useGameTimeouts();
   const [difficulty, setDifficulty] = useState(null);
   const [questions, setQuestions] = useState([]);
   const [idx, setIdx] = useState(0);
@@ -62,7 +64,7 @@ export default function QuizGame() {
       setScore((s) => s + pts);
       setReview((r) => [...r, { q: q.q, correct, answer: q.a, chosen: opt }]);
 
-      setTimeout(() => {
+      scheduleTimeout(() => {
         if (idx + 1 >= questions.length) {
           setFinished(true);
           setGameOver(true);
@@ -77,6 +79,7 @@ export default function QuizGame() {
     [
       selected,
       stopped,
+      scheduleTimeout,
       questions,
       idx,
       elapsed,

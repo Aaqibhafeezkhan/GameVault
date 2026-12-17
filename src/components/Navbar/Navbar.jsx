@@ -4,7 +4,6 @@ import { theme } from "../../styles/theme";
 import { gamesData } from "../../data/gamesData";
 
 const VAULT_LABEL = "GAMEVAULT";
-const GAMES_COUNT = "50 GAMES";
 
 export default function Navbar() {
   const location = useLocation();
@@ -27,7 +26,7 @@ export default function Navbar() {
               <SBreadCurrent>{game.title}</SBreadCurrent>
             </SBreadcrumb>
           ) : (
-            <SCount>{GAMES_COUNT}</SCount>
+            <SCount>{gamesData.length} GAMES</SCount>
           )}
         </SRight>
       </SInner>

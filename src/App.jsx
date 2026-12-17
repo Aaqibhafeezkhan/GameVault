@@ -70,7 +70,7 @@ const GameComponents = {
   "dino-run": lazy(() => import("./games/DinoRun")),
 };
 
-function GameRoute({ game }) {
+export function GameRoute({ game }) {
   const Component = GameComponents[game.slug];
   const [recentGames, setRecentGames] = useLocalStorage("gv_recent_games", []);
   useEffect(() => {
@@ -81,13 +81,13 @@ function GameRoute({ game }) {
   }, [game.slug, setRecentGames]);
   if (!Component) return <UnknownGameRoute />;
   return (
-    <GameShell key={game.slug} title={game.title} instructions={game.instructions}>
-      <GameErrorBoundary gameTitle={game.title}>
+    <GameErrorBoundary key={game.slug} gameTitle={game.title}>
+      <GameShell title={game.title} instructions={game.instructions}>
         <Suspense fallback={<SuspenseFallback />}>
           <Component />
         </Suspense>
-      </GameErrorBoundary>
-    </GameShell>
+      </GameShell>
+    </GameErrorBoundary>
   );
 }
 
@@ -149,7 +149,6 @@ export default function App() {
                 element={<GameRoute game={game} />}
               />
             ))}
-            <Route path="/game/:slug" element={<UnknownGameRoute />} />
             <Route path="/game/:slug" element={<UnknownGameRoute />} />
           </Routes>
         </HashRouter>

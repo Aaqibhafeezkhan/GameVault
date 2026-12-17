@@ -3,12 +3,14 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { WORD_BANK } from "../../utils/wordBank";
+import { ADDITIONAL_GUESSES } from "./allowedGuesses.js";
 
 const FIVE_LETTER_WORDS = [
   ...new Set(
     WORD_BANK.filter((w) => w.length === 5).map((w) => w.toUpperCase()),
   ),
 ];
+const ALLOWED_GUESSES = new Set([...FIVE_LETTER_WORDS, ...ADDITIONAL_GUESSES]);
 const MAX_GUESSES = 6;
 
 function evaluateGuess(guess, target) {
@@ -44,6 +46,7 @@ export default function Wordle() {
   const [target, setTarget] = useState("");
   const [guesses, setGuesses] = useState([]);
   const [current, setCurrent] = useState("");
+  const [guessError, setGuessError] = useState("");
   const [gameOver, setLocalGameOver] = useState(false);
   const [won, setWon] = useState(false);
   const [letterStates, setLetterStates] = useState({});
@@ -55,6 +58,7 @@ export default function Wordle() {
     setTarget(word);
     setGuesses([]);
     setCurrent("");
+    setGuessError("");
     setLocalGameOver(false);
     setWon(false);
     setLetterStates({});
@@ -68,6 +72,11 @@ export default function Wordle() {
 
   const submitGuess = useCallback(() => {
     if (current.length !== 5 || gameOver) return;
+    if (!ALLOWED_GUESSES.has(current)) {
+      setGuessError("That word is not in the word list.");
+      return;
+    }
+    setGuessError("");
     const result = evaluateGuess(current, target);
     const newGuesses = [...guesses, { word: current, result }];
     setGuesses(newGuesses);
@@ -103,6 +112,7 @@ export default function Wordle() {
     (l) => {
       if (gameOver) return;
       if (l === "⌫") {
+        setGuessError("");
         setCurrent((c) => c.slice(0, -1));
         return;
       }
@@ -110,20 +120,27 @@ export default function Wordle() {
         submitGuess();
         return;
       }
-      if (current.length < 5) setCurrent((c) => c + l);
+      if (current.length < 5) {
+        setGuessError("");
+        setCurrent((c) => c + l);
+      }
     },
     [gameOver, current, submitGuess],
   );
 
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === "Enter") submitGuess();
-      else if (e.key === "Backspace") setCurrent((c) => c.slice(0, -1));
-      else if (/^[a-zA-Z]$/.test(e.key)) appendLetter(e.key.toUpperCase());
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [submitGuess, appendLetter]);
+  const handleBoardKey = (event) => {
+    if (
+      event.target !== event.currentTarget || event.defaultPrevented ||
+      event.nativeEvent.isComposing || event.ctrlKey || event.metaKey || event.altKey
+    ) return;
+
+    const { key } = event;
+    if (key !== "Enter" && key !== "Backspace" && !/^[a-zA-Z]$/.test(key)) return;
+    event.preventDefault();
+    // Keep gameplay letters such as P from also triggering the shell's shortcuts.
+    event.stopPropagation();
+    appendLetter(key === "Backspace" ? "⌫" : key.toUpperCase());
+  };
 
   const STATE_COLORS = {
     correct: theme.colors.success,
@@ -134,7 +151,7 @@ export default function Wordle() {
 
   return (
     <SWrapper>
-      <SBoard>
+      <SBoard role="region" aria-label="Wordle board" tabIndex={0} onKeyDown={handleBoardKey}>
         {Array.from({ length: MAX_GUESSES }, (_, i) => {
           const guess = guesses[i];
           const isActive = i === guesses.length;
@@ -153,6 +170,7 @@ export default function Wordle() {
           );
         })}
       </SBoard>
+      <div role="status">{guessError}</div>
       {gameOver && (
         <SReveal $won={won}>
           {won
@@ -191,6 +209,10 @@ const SBoard = styled.div`
   display: flex;
   flex-direction: column;
   gap: 4px;
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 4px;
+  }
 `;
 const SRow = styled.div`
   display: flex;

@@ -3,24 +3,21 @@ import { useEffect, useState, useRef, useCallback } from "react";
 export function useTimer(countDown = false, initialSeconds = 0) {
   const [elapsed, setElapsed] = useState(initialSeconds);
   const intervalRef = useRef(null);
-  const startTimeRef = useRef(null);
   const elapsedRef = useRef(initialSeconds);
 
   const start = useCallback(() => {
     if (intervalRef.current) return;
-    startTimeRef.current = Date.now() - elapsedRef.current * 1000;
+    const startedAt = Date.now();
+    const startingSeconds = elapsedRef.current;
     intervalRef.current = setInterval(() => {
-      const now = Date.now();
+      const secondsSinceStart = Math.floor((Date.now() - startedAt) / 1000);
       const newElapsed = countDown
-        ? Math.max(
-            0,
-            initialSeconds - Math.floor((now - startTimeRef.current) / 1000),
-          )
-        : Math.floor((now - startTimeRef.current) / 1000);
+        ? Math.max(0, startingSeconds - secondsSinceStart)
+        : startingSeconds + secondsSinceStart;
       elapsedRef.current = newElapsed;
       setElapsed(newElapsed);
     }, 200);
-  }, [countDown, initialSeconds]);
+  }, [countDown]);
 
   const stop = useCallback(() => {
     clearInterval(intervalRef.current);

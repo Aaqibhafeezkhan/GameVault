@@ -1,11 +1,10 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import styled from "styled-components";
+import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
+import { COLS, ROWS, randomGem, createBoard } from "./board.js";
 
-const COLS = 8;
-const ROWS = 8;
-const COLORS = 6;
 const GEM_COLORS = [
   "#fc5c7d",
   "#7c5cfc",
@@ -15,14 +14,7 @@ const GEM_COLORS = [
   "#fc9c5c",
 ];
 
-function randomGem() {
-  return Math.floor(Math.random() * COLORS);
-}
-function createBoard() {
-  return Array.from({ length: ROWS }, () =>
-    Array.from({ length: COLS }, randomGem),
-  );
-}
+const GEM_NAMES = ["Pink", "Purple", "Yellow", "Green", "Blue", "Orange"];
 
 function findMatches(board) {
   const matched = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
@@ -84,8 +76,11 @@ function processMatches(board) {
 }
 
 export default function Match3() {
+  const { scheduleTimeout } = useGameTimeouts();
   const [board, setBoard] = useState(createBoard);
   const [selected, setSelected] = useState(null);
+  const [focusIndex, setFocusIndex] = useState(0);
+  const gems = useRef([]);
   const [cascade, setCascade] = useState(0);
   const { setScore, setGameOver } = useGameShell();
 
@@ -126,7 +121,7 @@ export default function Match3() {
           return;
         }
         totalScore += cnt * 10 * mult;
-        setTimeout(() => {
+        scheduleTimeout(() => {
           setBoard(next2);
           runCascade(next2, mult + 1);
         }, 200);
@@ -134,26 +129,62 @@ export default function Match3() {
 
       totalScore += count * 10;
       setBoard(next);
-      setTimeout(() => runCascade(next, 2), 200);
+      scheduleTimeout(() => runCascade(next, 2), 200);
     },
-    [board, selected, setScore],
+    [board, selected, setScore, scheduleTimeout],
   );
+
+  function moveFocus(event, row, column) {
+    switch (event.key) {
+      case "ArrowLeft": column = Math.max(0, column - 1); break;
+      case "ArrowRight": column = Math.min(COLS - 1, column + 1); break;
+      case "ArrowUp": row = Math.max(0, row - 1); break;
+      case "ArrowDown": row = Math.min(ROWS - 1, row + 1); break;
+      case "Home":
+        column = 0;
+        if (event.ctrlKey) row = 0;
+        break;
+      case "End":
+        column = COLS - 1;
+        if (event.ctrlKey) row = ROWS - 1;
+        break;
+      default: return;
+    }
+    event.preventDefault();
+    const index = row * COLS + column;
+    setFocusIndex(index);
+    gems.current[index]?.focus();
+  }
 
   return (
     <SWrapper>
-      <SGrid>
-        {board.map((row, r) =>
-          row.map((gem, c) => (
-            <SGem
-              key={`${r}-${c}`}
-              $color={GEM_COLORS[gem]}
-              $selected={selected && selected[0] === r && selected[1] === c}
-              onClick={() => handleClick(r, c)}
-            />
-          )),
-        )}
+      <SGrid role="grid" aria-label="Match 3 board">
+        {board.map((row, r) => (
+          <SRow key={r} role="row">
+            {row.map((gem, c) => {
+              const index = r * COLS + c;
+              const isSelected = selected?.[0] === r && selected[1] === c;
+              return (
+                <div key={c} role="gridcell">
+                  <SGem
+                    ref={(element) => { gems.current[index] = element; }}
+                    type="button"
+                    aria-label={`${GEM_NAMES[gem]} gem, row ${r + 1}, column ${c + 1}`}
+                    aria-pressed={isSelected}
+                    tabIndex={focusIndex === index ? 0 : -1}
+                    $color={GEM_COLORS[gem]}
+                    $selected={isSelected}
+                    onFocus={() => setFocusIndex(index)}
+                    onKeyDown={(event) => moveFocus(event, r, c)}
+                    onClick={() => handleClick(r, c)}
+                  />
+                </div>
+              );
+            })}
+          </SRow>
+        ))}
       </SGrid>
-      <SHint>Click a gem, then click an adjacent gem to swap</SHint>
+      <SHint>Click or use the arrow keys and Enter or Space to select two adjacent gems</SHint>
     </SWrapper>
   );
 }
@@ -166,10 +197,16 @@ const SWrapper = styled.div`
 `;
 const SGrid = styled.div`
   display: grid;
+  gap: 4px;
+`;
+const SRow = styled.div`
+  display: grid;
   grid-template-columns: repeat(${COLS}, 52px);
   gap: 4px;
 `;
-const SGem = styled.div`
+const SGem = styled.button`
+  display: block;
+  padding: 0;
   width: 52px;
   height: 52px;
   border-radius: 50%;
@@ -184,6 +221,10 @@ const SGem = styled.div`
   transition: transform 100ms ease-out;
   &:hover {
     transform: scale(1.1);
+  }
+  &:focus-visible {
+    outline: 2px dashed #fff;
+    outline-offset: 1px;
   }
 `;
 const SHint = styled.div`
