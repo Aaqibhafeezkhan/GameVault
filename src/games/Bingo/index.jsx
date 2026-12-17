@@ -140,13 +140,16 @@ export default function Bingo() {
           <SRow key={r}>
             {[0, 1, 2, 3, 4].map((c) => {
               const cell = card.find((cl) => cl.r === r && cl.c === c);
-              const isDrawn = cell.n === "FREE" || drawn.includes(cell.n);
+              const available = !bingo && drawn.includes(cell.n);
               return (
                 <SCell
                   key={c}
+                  type="button"
+                  disabled={!available}
+                  aria-pressed={cell.marked}
                   $marked={cell.marked}
                   $free={cell.n === "FREE"}
-                  $callable={isDrawn && !cell.marked && cell.n !== "FREE"}
+                  $callable={available && !cell.marked}
                   onClick={() => markCell(card.indexOf(cell))}
                 >
                   {cell.n}
@@ -259,7 +262,8 @@ const SRow = styled.div`
   display: flex;
   gap: 2px;
 `;
-const SCell = styled.div`
+const SCell = styled.button`
+  padding: 0;
   width: 52px;
   height: 44px;
   background: ${(p) =>
@@ -284,7 +288,14 @@ const SCell = styled.div`
         : theme.colors.text};
   cursor: pointer;
   transition: all 100ms;
-  &:hover {
+  &:disabled {
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 1px;
+  }
+  &:hover:not(:disabled) {
     border-color: ${theme.colors.accent};
   }
 `;
