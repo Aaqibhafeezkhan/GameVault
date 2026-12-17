@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
@@ -47,6 +47,12 @@ const ADJ_COLORS = [
   "#6b6b8a",
 ];
 
+function describeCell(cell) {
+  if (!cell.revealed) return cell.flagged ? "flagged" : "covered";
+  if (cell.mine) return "mine";
+  return cell.adj ? `${cell.adj} adjacent mine${cell.adj === 1 ? "" : "s"}` : "empty";
+}
+
 export default function Minesweeper() {
   const [difficulty, setDifficulty] = useState(null);
   const [board, setBoard] = useState(null);
@@ -55,6 +61,8 @@ export default function Minesweeper() {
   const [gameOver, setLocalGameOver] = useState(false);
   const [won, setWon] = useState(false);
   const [flagMode, setFlagMode] = useState(false);
+  const [focusIndex, setFocusIndex] = useState(0);
+  const cells = useRef([]);
   const { setScore, setGameOver } = useGameShell();
 
   const start = useCallback(
@@ -78,6 +86,7 @@ export default function Minesweeper() {
       setLocalGameOver(false);
       setWon(false);
       setFlagMode(false);
+      setFocusIndex(0);
       setScore(0);
     },
     [setScore],
@@ -130,6 +139,39 @@ export default function Minesweeper() {
     [board, gameOver, won],
   );
 
+  function handleCellKey(event, row, column) {
+    if (event.altKey || event.metaKey || event.shiftKey || event.nativeEvent?.isComposing) return;
+    if (event.repeat && (event.key === "Enter" || event.key === " ")) {
+      event.preventDefault();
+      return;
+    }
+    if (event.ctrlKey && event.key !== "Home" && event.key !== "End") return;
+    switch (event.key) {
+      case "ArrowLeft": column = Math.max(0, column - 1); break;
+      case "ArrowRight": column = Math.min(config.cols - 1, column + 1); break;
+      case "ArrowUp": row = Math.max(0, row - 1); break;
+      case "ArrowDown": row = Math.min(config.rows - 1, row + 1); break;
+      case "Home":
+        column = 0;
+        if (event.ctrlKey) row = 0;
+        break;
+      case "End":
+        column = config.cols - 1;
+        if (event.ctrlKey) row = config.rows - 1;
+        break;
+      case "f":
+      case "F":
+        event.preventDefault();
+        if (!event.repeat) handleFlag(row, column);
+        return;
+      default: return;
+    }
+    event.preventDefault();
+    const index = row * config.cols + column;
+    setFocusIndex(index);
+    cells.current[index]?.focus();
+  }
+
   if (!difficulty) {
     return (
       <SDiffScreen>
@@ -165,35 +207,43 @@ export default function Minesweeper() {
       >
         Flag mode
       </SRestart>
-      <SGrid
-        $cols={config.cols}
-        style={{ maxWidth: "90vw", overflowX: "auto" }}
-      >
-        {board &&
-          board.map((row, r) =>
-            row.map((cell, c) => (
-              <SCell
-                key={`${r}-${c}`}
-                $revealed={cell.revealed}
-                $mine={cell.mine && cell.revealed}
-                $flagged={cell.flagged}
-                onClick={() => (flagMode ? handleFlag(r, c) : handleClick(r, c))}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  handleFlag(r, c);
-                }}
-                $adj={cell.adj}
-              >
-                {cell.flagged && !cell.revealed
-                  ? "🚩"
-                  : cell.revealed && cell.mine
-                    ? "💣"
-                    : cell.revealed && cell.adj > 0
-                      ? cell.adj
-                      : ""}
-              </SCell>
-            )),
-          )}
+      <SGrid role="grid" aria-label="Minesweeper board">
+        {board.map((row, r) => (
+          <SRow key={r} role="row" $cols={config.cols}>
+            {row.map((cell, c) => {
+              const index = r * config.cols + c;
+              return (
+                <div key={c} role="gridcell">
+                  <SCell
+                    ref={(element) => { cells.current[index] = element; }}
+                    type="button"
+                    aria-label={`Row ${r + 1}, column ${c + 1}: ${describeCell(cell)}`}
+                    tabIndex={index === focusIndex ? 0 : -1}
+                    onFocus={() => setFocusIndex(index)}
+                    onKeyDown={(event) => handleCellKey(event, r, c)}
+                    $revealed={cell.revealed}
+                    $mine={cell.mine && cell.revealed}
+                    $flagged={cell.flagged}
+                    $adj={cell.revealed ? cell.adj : 0}
+                    onClick={() => (flagMode ? handleFlag(r, c) : handleClick(r, c))}
+                    onContextMenu={(event) => {
+                      event.preventDefault();
+                      handleFlag(r, c);
+                    }}
+                  >
+                    {cell.flagged && !cell.revealed
+                      ? "🚩"
+                      : cell.revealed && cell.mine
+                        ? "💣"
+                        : cell.revealed && cell.adj > 0
+                          ? cell.adj
+                          : ""}
+                  </SCell>
+                </div>
+              );
+            })}
+          </SRow>
+        ))}
       </SGrid>
       <SRestart onClick={() => start(difficulty)}>New Game</SRestart>
     </SWrapper>
@@ -256,10 +306,21 @@ const SStatus = styled.div`
 `;
 const SGrid = styled.div`
   display: grid;
+  gap: 2px;
+  max-width: 90vw;
+  overflow-x: auto;
+`;
+const SRow = styled.div`
+  display: grid;
   grid-template-columns: repeat(${(p) => p.$cols}, 26px);
   gap: 2px;
 `;
-const SCell = styled.div`
+const SCell = styled.button`
+  padding: 0;
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.text};
+    outline-offset: -3px;
+  }
   width: 26px;
   height: 26px;
   background: ${(p) =>

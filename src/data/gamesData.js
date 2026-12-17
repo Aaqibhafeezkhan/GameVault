@@ -313,7 +313,7 @@ export const gamesData = [
     category: "Puzzle",
     difficulty: "Hard",
     description: "Reveal safe cells without triggering a hidden mine.",
-    instructions: "Reveal safe cells. Numbers show adjacent mines. Right-click or use the context menu to flag a cell. The first reveal is protected.",
+    instructions: "Reveal safe cells. Numbers show adjacent mines. Move with arrow keys. Enter or Space activates a cell using the current mode. Press F or right-click to flag or unflag. The first reveal is protected.",
   },
   {
     slug: "checkers",

@@ -113,7 +113,7 @@ export default function Connect4() {
   const [mode, setMode] = useState("ai");
   const [difficulty, setDifficulty] = useState("Medium");
   const [scores, setScores] = useState({ P1: 0, P2: 0 });
-  const { setScore, setGameOver } = useGameShell();
+  const { setScore, setGameOver, setStatusAnnouncement } = useGameShell();
 
   const drop = useCallback((col, board, player) => {
     for (let r = ROWS - 1; r >= 0; r--) {
@@ -138,12 +138,14 @@ export default function Connect4() {
         setWinCells(result.cells);
         setScores((s) => ({ ...s, [result.winner]: s[result.winner] + 1 }));
         setScore(scores[result.winner] + 1);
+        setStatusAnnouncement(`${result.winner} wins!`);
         setGameOver(true);
         return;
       }
       if (nb[0].every(Boolean)) {
         setBoard(nb);
         setDraw(true);
+        setStatusAnnouncement("Draw");
         setGameOver(true);
         return;
       }
@@ -166,10 +168,12 @@ export default function Connect4() {
               ...s,
               [aiResult.winner]: s[aiResult.winner] + 1,
             }));
+            setStatusAnnouncement(`${aiResult.winner} wins!`);
             setGameOver(true);
           } else if (aib[0].every(Boolean)) {
             setBoard(aib);
             setDraw(true);
+            setStatusAnnouncement("Draw");
             setGameOver(true);
           } else {
             setBoard(aib);
