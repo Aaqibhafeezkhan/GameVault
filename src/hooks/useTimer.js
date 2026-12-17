@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 
 export function useTimer(countDown = false, initialSeconds = 0) {
   const [elapsed, setElapsed] = useState(initialSeconds);
@@ -34,6 +34,13 @@ export function useTimer(countDown = false, initialSeconds = 0) {
     },
     [initialSeconds],
   );
+
+  useEffect(() => {
+    return () => {
+      clearInterval(intervalRef.current);
+      intervalRef.current = null;
+    };
+  }, []);
 
   return { elapsed, start, stop, reset };
 }
