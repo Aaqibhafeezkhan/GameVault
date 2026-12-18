@@ -36,6 +36,22 @@ function evaluateGuess(guess, target) {
   return result;
 }
 
+function formatGuessAnnouncement(word, result, guessNumber, target) {
+  const letters = word
+    .split("")
+    .map((letter, i) => `${letter} ${result[i]}`)
+    .join(", ");
+  const summary = `Guess ${guessNumber} of ${MAX_GUESSES}: ${word}. ${letters}.`;
+  if (word === target) {
+    return `${summary} You won! ${MAX_GUESSES - guessNumber + 1} guesses left.`;
+  }
+  if (guessNumber >= MAX_GUESSES) {
+    return `${summary} No guesses remaining. Game over. The word was ${target}.`;
+  }
+  const remaining = MAX_GUESSES - guessNumber;
+  return `${summary} ${remaining} ${remaining === 1 ? "guess" : "guesses"} remaining.`;
+}
+
 const KEYBOARD_ROWS = [
   "QWERTYUIOP".split(""),
   "ASDFGHJKL".split(""),
@@ -47,6 +63,7 @@ export default function Wordle() {
   const [guesses, setGuesses] = useState([]);
   const [current, setCurrent] = useState("");
   const [guessError, setGuessError] = useState("");
+  const [announcement, setAnnouncement] = useState("");
   const [gameOver, setLocalGameOver] = useState(false);
   const [won, setWon] = useState(false);
   const [letterStates, setLetterStates] = useState({});
@@ -59,6 +76,7 @@ export default function Wordle() {
     setGuesses([]);
     setCurrent("");
     setGuessError("");
+    setAnnouncement("");
     setLocalGameOver(false);
     setWon(false);
     setLetterStates({});
@@ -80,6 +98,9 @@ export default function Wordle() {
     const result = evaluateGuess(current, target);
     const newGuesses = [...guesses, { word: current, result }];
     setGuesses(newGuesses);
+    setAnnouncement(
+      formatGuessAnnouncement(current, result, newGuesses.length, target),
+    );
     setCurrent("");
 
     const newStates = { ...letterStates };
@@ -171,6 +192,9 @@ export default function Wordle() {
         })}
       </SBoard>
       <div role="status">{guessError}</div>
+      <SAnnouncement role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </SAnnouncement>
       {gameOver && (
         <SReveal $won={won}>
           {won
@@ -250,6 +274,15 @@ const STile = styled.div`
   transition:
     background 200ms ease-out,
     border-color 200ms ease-out;
+`;
+const SAnnouncement = styled.div`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
 `;
 const SReveal = styled.div`
   font-family: ${theme.font.mono};
