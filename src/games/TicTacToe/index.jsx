@@ -62,21 +62,25 @@ export default function TicTacToe() {
   const [status, setStatus] = useState(null);
   const [winLine, setWinLine] = useState([]);
   const [wins, setWins] = useState({ X: 0, O: 0, D: 0 });
-  const aiTimeout = useRef(null);
-  useEffect(() => () => { if (aiTimeout.current !== null) clearTimeout(aiTimeout.current); }, []);
+  const pendingAiTurn = useRef(null);
+  const cancelAiTurn = useCallback(() => {
+    const turn = pendingAiTurn.current;
+    pendingAiTurn.current = null;
+    if (turn !== null) clearTimeout(turn.timeout);
+  }, []);
+  useEffect(() => cancelAiTurn, [cancelAiTurn]);
 
   const resetBoard = useCallback(() => {
-    if (aiTimeout.current !== null) clearTimeout(aiTimeout.current);
-    aiTimeout.current = null;
+    cancelAiTurn();
     setBoard(Array(9).fill(null));
     setIsXTurn(true);
     setStatus(null);
     setWinLine([]);
-  }, []);
+  }, [cancelAiTurn]);
 
   const handleClick = useCallback(
     (idx) => {
-      if (status) return;
+      if (status || (mode === "ai" && (!isXTurn || pendingAiTurn.current !== null))) return;
       const player = isXTurn ? "X" : "O";
       const newBoard = placeTicTacToeMove(board, idx, player);
       if (newBoard === board) return;
@@ -104,7 +108,11 @@ export default function TicTacToe() {
       setIsXTurn((prev) => !prev);
 
       if (mode === "ai" && isXTurn) {
-        aiTimeout.current = setTimeout(() => {
+        const turn = {};
+        pendingAiTurn.current = turn;
+        turn.timeout = setTimeout(() => {
+          if (pendingAiTurn.current !== turn) return;
+          pendingAiTurn.current = null;
           const aiMove = getBestMove([...newBoard], difficulty);
           const aiBoard = [...newBoard];
           aiBoard[aiMove] = "O";
@@ -180,7 +188,7 @@ export default function TicTacToe() {
             onClick={() => handleClick(i)}
             $win={winLine.includes(i)}
             $player={cell}
-            disabled={!!status || !!cell}
+            disabled={!!status || !!cell || (mode === "ai" && !isXTurn)}
           >
             {cell}
           </SCell>
