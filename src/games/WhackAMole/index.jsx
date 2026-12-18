@@ -12,9 +12,8 @@ const GAME_DURATION = 30;
 
 export default function WhackAMole() {
   const [difficulty, setDifficulty] = useState(null);
-  const [active, setActive] = useState(-1);
+  const [{ active, lives }, setRound] = useState({ active: -1, lives: 3 });
   const [running, setRunning] = useState(false);
-  const [lives, setLives] = useState(3);
   const interval = useRef(null);
   const holeRefs = useRef([]);
   const { setScore, setGameOver, soundEnabled } = useGameShell();
@@ -31,75 +30,56 @@ export default function WhackAMole() {
   }, [stopTimer]);
 
   useEffect(() => {
-    if (elapsed === 0 && running) {
+    if ((elapsed === 0 || lives === 0) && running) {
       cleanup();
       setRunning(false);
       setGameOver(true);
     }
-  }, [elapsed, running, cleanup, setGameOver]);
+  }, [elapsed, lives, running, cleanup, setGameOver]);
+
+  const scheduleMoles = useCallback((diff, ms) => {
+    clearInterval(interval.current);
+    interval.current = setInterval(() => {
+      const hole = Math.floor(Math.random() * GRID_SIZE);
+      // The next spawn is the previous mole's deadline, even in the same hole.
+      setRound((previous) => {
+        const missed = diff === "Hard" && previous.active !== -1;
+        const lives = missed ? previous.lives - 1 : previous.lives;
+        return { active: lives > 0 ? hole : -1, lives };
+      });
+    }, ms);
+  }, []);
 
   const startGame = useCallback(
     (diff) => {
       setDifficulty(diff);
       setRunning(true);
-      setLives(diff === "Hard" ? 3 : 99);
-      setActive(-1);
+      setRound({ active: -1, lives: diff === "Hard" ? 3 : 99 });
       resetTimer(GAME_DURATION);
       startTimer();
-      const ms = INTERVALS[diff];
-      interval.current = setInterval(() => {
-        setActive(Math.floor(Math.random() * GRID_SIZE));
-      }, ms);
+      scheduleMoles(diff, INTERVALS[diff]);
     },
-    [resetTimer, startTimer],
+    [resetTimer, startTimer, scheduleMoles],
   );
 
   const handleWhack = useCallback(
     (i) => {
       if (!running || active !== i) return;
-      setActive(-1);
+      setRound((previous) => ({ ...previous, active: -1 }));
       setScore((prev) => {
         const next = prev + 1;
         if (next % 10 === 0 && interval.current) {
-          clearInterval(interval.current);
           const newMs = Math.max(
             300,
             INTERVALS[difficulty] - Math.floor(next / 10) * 50,
           );
-          interval.current = setInterval(() => {
-            setActive(Math.floor(Math.random() * GRID_SIZE));
-          }, newMs);
+          scheduleMoles(difficulty, newMs);
         }
         return next;
       });
     },
-    [running, active, difficulty, setScore],
+    [running, active, difficulty, setScore, scheduleMoles],
   );
-
-  const handleMiss = useCallback(
-    (i) => {
-      if (!running || active !== i) return;
-      if (difficulty === "Hard") {
-        setLives((l) => {
-          const next = l - 1;
-          if (next <= 0) {
-            cleanup();
-            setRunning(false);
-            setGameOver(true);
-          }
-          return next;
-        });
-      }
-    },
-    [running, active, difficulty, cleanup, setGameOver],
-  );
-
-  useEffect(() => {
-    if (active === -1 || !running) return;
-    const ms = INTERVALS[difficulty];
-    const timer = setTimeout(() => handleMiss(active), ms);
-    return () => clearTimeout(timer);
-  }, [active, running, difficulty, handleMiss]);
 
   useEffect(() => () => clearInterval(interval.current), []);
 

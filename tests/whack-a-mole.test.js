@@ -130,3 +130,41 @@ test("Whack-a-Mole exposes button semantics, accessible names, inactive state, a
   assert.equal(state.gameOver, true);
   assert.ok(holes().every((hole) => hole.props.disabled === true));
 });
+
+test("Hard mode charges one life per unwhacked mole at the current spawn speed", async (t) => {
+  const { tree, state } = await mountWhackAMole(t);
+  // Consecutive spawns in the same hole still represent different moles.
+  t.mock.method(Math, "random", () => 0);
+  const tick = (ms) => act(() => { t.mock.timers.tick(ms); });
+  const lives = () => tree.root.findAllByType("span")
+    .find((node) => typeof node.props.children === "number").props.children;
+  const whack = () => act(() => {
+    tree.root.findByProps({ "aria-label": "Hole 1: mole active" }).props.onClick();
+  });
+  act(() => tree.root.findAllByType("button")
+    .find((node) => node.props.children === "Hard").props.onClick());
+
+  tick(600); // The first mole is appearing, not expiring.
+  assert.equal(lives(), 3);
+  tick(600);
+  assert.equal(lives(), 2);
+  whack();
+  for (let i = 1; i < 10; i++) {
+    tick(600);
+    whack();
+  }
+  assert.equal(state.score, 10);
+  assert.equal(lives(), 2);
+
+  tick(550); // A fresh mole at the accelerated interval.
+  tick(549);
+  assert.equal(lives(), 2);
+  tick(1);
+  assert.equal(lives(), 1);
+  assert.equal(state.gameOver, false);
+  tick(550);
+  assert.equal(lives(), 0);
+  assert.equal(state.gameOver, true);
+  tick(1200);
+  assert.equal(lives(), 0);
+});
