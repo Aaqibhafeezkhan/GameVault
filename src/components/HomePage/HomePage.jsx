@@ -83,7 +83,7 @@ export default function HomePage() {
       </SControls>
 
       <SResultsBar>
-        <SResultCount>
+        <SResultCount role="status" aria-live="polite" aria-atomic="true">
           {filtered.length} game{filtered.length !== 1 ? "s" : ""}
         </SResultCount>
         {(search || category !== "All") && <SClear onClick={() => { setSearch(""); setCategory("All"); }}>Reset filters</SClear>}
