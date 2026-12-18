@@ -184,7 +184,10 @@ for (const { game, difficulty, cards, delays = [], prepare, activeInterval = fal
       if (difficulty) press(difficulty);
       if (prepare) prepare({ press, type, tiles, option, advance });
       if (cards) {
-        for (const index of cards) act(() => tiles()[index].props.onClick());
+        const cardButtons = buttons()
+          .filter((node) => node.props["aria-label"]?.startsWith("Card "));
+        const targets = cardButtons.length ? cardButtons : tiles();
+        for (const index of cards) act(() => targets[index].props.onClick());
       }
       const pending = [...timers].filter(([, timer]) => delays.includes(timer.delay));
       assert.deepEqual(pending.map(([, timer]) => timer.delay), delays, "round really scheduled the callbacks");

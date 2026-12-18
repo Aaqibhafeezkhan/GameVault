@@ -155,14 +155,28 @@ export default function MemoryGame() {
         </SStat>
       </SStats>
       <SGrid $size={gridSize}>
-        {cards.map((card, idx) => (
-          <SCardWrapper key={card.id} onClick={() => handleFlip(idx)}>
-            <SCardInner $flipped={card.flipped || card.matched}>
-              <SCardBack />
-              <SCardFront $matched={card.matched}>{card.sym}</SCardFront>
-            </SCardInner>
-          </SCardWrapper>
-        ))}
+        {cards.map((card, idx) => {
+          const label = card.matched
+            ? `Card ${idx + 1}, matched, symbol ${card.sym}`
+            : card.flipped
+              ? `Card ${idx + 1}, face up, symbol ${card.sym}`
+              : `Card ${idx + 1}, face down`;
+          return (
+            <SCardWrapper
+              key={card.id}
+              type="button"
+              aria-label={label}
+              aria-pressed={card.flipped || card.matched}
+              disabled={card.matched}
+              onClick={() => handleFlip(idx)}
+            >
+              <SCardInner $flipped={card.flipped || card.matched} aria-hidden="true">
+                <SCardBack />
+                <SCardFront $matched={card.matched}>{card.sym}</SCardFront>
+              </SCardInner>
+            </SCardWrapper>
+          );
+        })}
       </SGrid>
       <SRestartBtn onClick={() => start(gridSize)}>Restart</SRestartBtn>
     </SWrapper>
@@ -239,10 +253,26 @@ const SGrid = styled.div`
   max-width: min(90vw, 560px);
 `;
 
-const SCardWrapper = styled.div`
+const SCardWrapper = styled.button`
   aspect-ratio: 1;
   cursor: pointer;
   perspective: 600px;
+  background: none;
+  border: none;
+  padding: 0;
+  margin: 0;
+  font: inherit;
+  color: inherit;
+  width: 100%;
+  min-width: 0;
+  display: block;
+  &:focus-visible {
+    outline: 3px solid ${theme.colors.accent};
+    outline-offset: 3px;
+  }
+  &:disabled {
+    cursor: default;
+  }
 `;
 
 const SCardInner = styled.div`
