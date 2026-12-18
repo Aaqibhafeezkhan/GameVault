@@ -52,17 +52,31 @@ test("Wordle validates guesses and preserves the win and loss paths", async (t) 
       const keyboardStates = () => keys().map((key) => key.props.$state);
       const evaluatedTiles = () => tree.root.findAll((node) =>
         Object.hasOwn(node.props, "$filled") && Boolean(node.props.$state));
-      const status = () => tree.root.findByProps({ role: "status" }).props.children;
+      const status = () => tree.root.findAll((node) =>
+        node.props.role === "status" && !node.props["aria-live"])[0].props.children;
+      const announcement = () => tree.root.findByProps({ "aria-live": "polite" }).props.children;
       const reveal = () => tree.root.findAll((node) => Object.hasOwn(node.props, "$won"));
 
+      assert.equal(announcement(), "");
       submit(nonAnswer);
       assert.equal(status(), "");
+      assert.equal(
+        announcement(),
+        "Guess 1 of 6: CRANE. C absent, R absent, A present, N absent, E correct. 5 guesses remaining.",
+      );
+      // One live region announces the whole guess; tiles are not live regions.
+      assert.equal(
+        tree.root.findAll((node) =>
+          typeof node.type === "string" && node.props["aria-live"]).length,
+        1,
+      );
       assert.equal(evaluatedTiles().length, 5);
       const before = keyboardStates();
       assert.ok(before.includes("present"));
 
       submit("ZZZZZ");
       assert.match(status(), /not in the word list/);
+      assert.match(announcement(), /^Guess 1 of 6: CRANE\./);
       assert.equal(evaluatedTiles().length, 5);
       assert.deepEqual(keyboardStates(), before);
       assert.equal(complete.mock.callCount(), 1);
@@ -75,6 +89,10 @@ test("Wordle validates guesses and preserves the win and loss paths", async (t) 
       if (outcome === "win") {
         submit("APPLE");
         assert.equal(evaluatedTiles().length, 10);
+        assert.equal(
+          announcement(),
+          "Guess 2 of 6: APPLE. A correct, P correct, P correct, L correct, E correct. You won! 5 guesses left.",
+        );
         assert.equal(reveal()[0].props.$won, true);
         assert.equal(score.mock.calls.at(-1).arguments[0], 500);
       } else {
@@ -83,9 +101,18 @@ test("Wordle validates guesses and preserves the win and loss paths", async (t) 
         assert.equal(reveal().length, 0);
         submit(nonAnswer);
         assert.equal(evaluatedTiles().length, 30);
+        assert.equal(
+          announcement(),
+          "Guess 6 of 6: CRANE. C absent, R absent, A present, N absent, E correct. No guesses remaining. Game over. The word was APPLE.",
+        );
         assert.equal(reveal()[0].props.children, "The word was: APPLE");
       }
       assert.deepEqual(complete.mock.calls.map(({ arguments: [over] }) => over), [false, true]);
+      act(() => {
+        tree.root.findAll((node) => node.props.children === "New Word")[0].props.onClick();
+      });
+      assert.equal(announcement(), "");
+      assert.equal(reveal().length, 0);
     });
   }
 });
