@@ -1,10 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import styled, { keyframes } from "styled-components";
+import styled, { css, keyframes } from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useTimer } from "../../hooks/useTimer";
 
 const GRID_SIZE = 9;
+const GRID_COLS = 3;
+const GRID_ROWS = GRID_SIZE / GRID_COLS;
 const INTERVALS = { Easy: 1200, Medium: 900, Hard: 600 };
 const GAME_DURATION = 30;
 
@@ -14,6 +16,7 @@ export default function WhackAMole() {
   const [running, setRunning] = useState(false);
   const [lives, setLives] = useState(3);
   const interval = useRef(null);
+  const holeRefs = useRef([]);
   const { setScore, setGameOver, soundEnabled } = useGameShell();
   const {
     elapsed,
@@ -100,6 +103,38 @@ export default function WhackAMole() {
 
   useEffect(() => () => clearInterval(interval.current), []);
 
+  const handleHoleKeyDown = useCallback((event, index) => {
+    if (
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      event.shiftKey ||
+      event.nativeEvent?.isComposing
+    ) {
+      return;
+    }
+    let row = Math.floor(index / GRID_COLS);
+    let col = index % GRID_COLS;
+    switch (event.key) {
+      case "ArrowLeft":
+        col = Math.max(0, col - 1);
+        break;
+      case "ArrowRight":
+        col = Math.min(GRID_COLS - 1, col + 1);
+        break;
+      case "ArrowUp":
+        row = Math.max(0, row - 1);
+        break;
+      case "ArrowDown":
+        row = Math.min(GRID_ROWS - 1, row + 1);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    holeRefs.current[row * GRID_COLS + col]?.focus();
+  }, []);
+
   if (!difficulty) {
     return (
       <SDiffScreen>
@@ -130,8 +165,18 @@ export default function WhackAMole() {
       </SStats>
       <SGrid>
         {Array.from({ length: GRID_SIZE }, (_, i) => (
-          <SHole key={i} onClick={() => handleWhack(i)}>
-            <SMole $visible={active === i} />
+          <SHole
+            key={i}
+            ref={(el) => {
+              holeRefs.current[i] = el;
+            }}
+            type="button"
+            disabled={!running}
+            aria-label={`Hole ${i + 1}: ${active === i ? "mole active" : "empty"}`}
+            onClick={() => handleWhack(i)}
+            onKeyDown={(event) => handleHoleKeyDown(event, i)}
+          >
+            <SMole aria-hidden="true" $visible={active === i} />
           </SHole>
         ))}
       </SGrid>
@@ -211,9 +256,10 @@ const SGrid = styled.div`
   gap: 12px;
 `;
 
-const SHole = styled.div`
+const SHole = styled.button`
   width: 120px;
   height: 120px;
+  padding: 0;
   background: ${theme.colors.surfaceAlt};
   border: 1px solid ${theme.colors.border};
   border-radius: 50%;
@@ -223,6 +269,13 @@ const SHole = styled.div`
   align-items: flex-end;
   justify-content: center;
   position: relative;
+  &:disabled {
+    cursor: default;
+  }
+  &:focus-visible {
+    outline: 3px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
 `;
 
 const SMole = styled.div`
@@ -233,7 +286,11 @@ const SMole = styled.div`
   position: relative;
   transform: translateY(${(p) => (p.$visible ? "0" : "100%")});
   transition: transform 120ms ease-out;
-  ${(p) => p.$visible && `animation: ${popUp} 120ms ease-out;`}
+  ${(p) =>
+    p.$visible &&
+    css`
+      animation: ${popUp} 120ms ease-out;
+    `}
   &::before {
     content: "👀";
     position: absolute;
