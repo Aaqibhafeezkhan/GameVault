@@ -43,16 +43,30 @@ async function mountMemoryGame(t) {
   t.mock.method(Math, "random", () => 0.5);
 
   let tree;
+  let focusedNode = null;
+  // Cache mocks by key so a card keeps the same host node across renders,
+  // like a real DOM button keeps its identity (and focus) when it updates.
+  const nodeMocks = new Map();
   act(() => {
-    tree = create(createElement(MemoryGame));
+    tree = create(createElement(MemoryGame), {
+      createNodeMock: (element) => {
+        const cacheKey = `${element.type}:${element.key ?? ""}`;
+        if (!nodeMocks.has(cacheKey)) {
+          nodeMocks.set(cacheKey, {
+            focus() { focusedNode = this; },
+          });
+        }
+        return nodeMocks.get(cacheKey);
+      },
+    });
   });
   t.after(() => act(() => tree.unmount()));
 
-  return { tree, state };
+  return { tree, state, getFocusedNode: () => focusedNode };
 }
 
 test("Memory Game cards are keyboard-operable buttons with accessible state that never leaks hidden symbols", async (t) => {
-  const { tree } = await mountMemoryGame(t);
+  const { tree, getFocusedNode } = await mountMemoryGame(t);
   const cards = () => tree.root.findAllByType("button")
     .filter((node) => node.props["aria-label"]?.startsWith("Card "));
   const labels = () => cards().map((card) => card.props["aria-label"]);
@@ -69,7 +83,8 @@ test("Memory Game cards are keyboard-operable buttons with accessible state that
   assert.equal(cards().length, 16);
   cards().forEach((card, index) => {
     assert.equal(card.props.type, "button");
-    assert.equal(card.props.disabled, false);
+    assert.equal(card.props.disabled, undefined);
+    assert.equal(card.props["aria-disabled"], false);
     assert.equal(card.props["aria-pressed"], false);
     assert.equal(card.props["aria-label"], `Card ${index + 1}, face down`);
     assert.equal(card.props.children.props["aria-hidden"], "true");
@@ -80,7 +95,8 @@ test("Memory Game cards are keyboard-operable buttons with accessible state that
   activate(0);
   assert.equal(labels()[0], "Card 1, face up, symbol ★");
   assert.equal(cards()[0].props["aria-pressed"], true);
-  assert.equal(cards()[0].props.disabled, false);
+  assert.equal(cards()[0].props.disabled, undefined);
+  assert.equal(cards()[0].props["aria-disabled"], false);
   labels().slice(1).forEach((label, index) => {
     assert.equal(label, `Card ${index + 2}, face down`);
   });
@@ -95,16 +111,44 @@ test("Memory Game cards are keyboard-operable buttons with accessible state that
   assert.equal(cards()[0].props["aria-pressed"], false);
   assert.equal(cards()[2].props["aria-pressed"], false);
 
-  // A matching pair becomes matched, pressed, and disabled; matches update.
+  // A matching pair becomes matched and pressed, but stays focusable:
+  // aria-disabled (not disabled) so resolving a match never drops the
+  // keyboard focus from the second card the user just activated.
   activate(0);
+  cards()[1].instance.focus();
+  const focusedBeforeMatch = getFocusedNode();
   activate(1);
   tick(400);
   assert.equal(labels()[0], "Card 1, matched, symbol ★");
   assert.equal(labels()[1], "Card 2, matched, symbol ★");
   assert.equal(cards()[0].props["aria-pressed"], true);
   assert.equal(cards()[1].props["aria-pressed"], true);
-  assert.equal(cards()[0].props.disabled, true);
-  assert.equal(cards()[1].props.disabled, true);
+  assert.equal(cards()[0].props.disabled, undefined);
+  assert.equal(cards()[1].props.disabled, undefined);
+  assert.equal(cards()[0].props["aria-disabled"], true);
+  assert.equal(cards()[1].props["aria-disabled"], true);
+  assert.deepEqual(statValues()[1], [1, "/", 8]);
+
+  // Focus regression: the matched card the user activated keeps focus
+  // (it was never disabled or removed from the tab order), and Tab can
+  // continue predictably to the next card.
+  assert.equal(getFocusedNode(), focusedBeforeMatch);
+  assert.equal(cards()[1].instance, focusedBeforeMatch);
+  cards().forEach((card) => {
+    assert.equal(card.props.disabled, undefined);
+    assert.notEqual(card.props.tabIndex, -1);
+  });
+  cards()[2].instance.focus();
+  assert.equal(getFocusedNode(), cards()[2].instance);
+
+  // Activating a matched card does nothing: canFlipMemoryCard rejects it,
+  // so moves and matches are unchanged.
+  activate(0);
+  activate(1);
+  tick(1000);
+  assert.equal(labels()[0], "Card 1, matched, symbol ★");
+  assert.equal(labels()[1], "Card 2, matched, symbol ★");
+  assert.equal(statValues()[0], 2);
   assert.deepEqual(statValues()[1], [1, "/", 8]);
 
   // Restart resets every card to an enabled face-down button.
@@ -113,7 +157,8 @@ test("Memory Game cards are keyboard-operable buttons with accessible state that
     .props.onClick());
   assert.equal(cards().length, 16);
   cards().forEach((card, index) => {
-    assert.equal(card.props.disabled, false);
+    assert.equal(card.props.disabled, undefined);
+    assert.equal(card.props["aria-disabled"], false);
     assert.equal(card.props["aria-pressed"], false);
     assert.equal(card.props["aria-label"], `Card ${index + 1}, face down`);
   });

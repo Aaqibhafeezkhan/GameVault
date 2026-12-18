@@ -167,7 +167,7 @@ export default function MemoryGame() {
               type="button"
               aria-label={label}
               aria-pressed={card.flipped || card.matched}
-              disabled={card.matched}
+              aria-disabled={card.matched}
               onClick={() => handleFlip(idx)}
             >
               <SCardInner $flipped={card.flipped || card.matched} aria-hidden="true">
@@ -270,7 +270,7 @@ const SCardWrapper = styled.button`
     outline: 3px solid ${theme.colors.accent};
     outline-offset: 3px;
   }
-  &:disabled {
+  &[aria-disabled="true"] {
     cursor: default;
   }
 `;
