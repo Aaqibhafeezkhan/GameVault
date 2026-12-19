@@ -1,10 +1,27 @@
-import { useRef, useCallback } from "react";
+import { useRef, useCallback, useEffect } from "react";
 import { useGameShell } from "../components/GameShell/GameShell";
 
 export function useSound(enabled = true) {
   const { soundEnabled: shellSoundEnabled = true } = useGameShell() ?? {};
   const isEnabled = Boolean(enabled && shellSoundEnabled);
   const ctxRef = useRef(null);
+  const timeoutsRef = useRef(new Set());
+  const isEnabledRef = useRef(isEnabled);
+  isEnabledRef.current = isEnabled;
+
+  const cancelQueuedTones = useCallback(() => {
+    for (const handle of timeoutsRef.current) {
+      clearTimeout(handle);
+    }
+    timeoutsRef.current.clear();
+  }, []);
+
+  // Muting (or unmounting) must silence notes that are already queued.
+  useEffect(() => {
+    if (!isEnabled) cancelQueuedTones();
+  }, [isEnabled, cancelQueuedTones]);
+
+  useEffect(() => cancelQueuedTones, [cancelQueuedTones]);
 
   const getCtx = useCallback(() => {
     if (!ctxRef.current) {
@@ -15,6 +32,7 @@ export function useSound(enabled = true) {
 
   const playTone = useCallback(
     (frequency, duration, type = "sine") => {
+      const isEnabled = isEnabledRef.current;
       if (!isEnabled) return;
       try {
         const ctx = getCtx();
@@ -33,19 +51,30 @@ export function useSound(enabled = true) {
         osc.stop(ctx.currentTime + duration);
       } catch {}
     },
-    [isEnabled, getCtx],
+    [getCtx],
+  );
+
+  const queueTone = useCallback(
+    (frequency, duration, type, delay) => {
+      const handle = setTimeout(() => {
+        timeoutsRef.current.delete(handle);
+        playTone(frequency, duration, type);
+      }, delay);
+      timeoutsRef.current.add(handle);
+    },
+    [playTone],
   );
 
   const playSuccess = useCallback(() => {
     playTone(523, 0.1);
-    setTimeout(() => playTone(659, 0.1), 100);
-    setTimeout(() => playTone(784, 0.15), 200);
-  }, [playTone]);
+    queueTone(659, 0.1, "sine", 100);
+    queueTone(784, 0.15, "sine", 200);
+  }, [playTone, queueTone]);
 
   const playFail = useCallback(() => {
     playTone(300, 0.15, "sawtooth");
-    setTimeout(() => playTone(220, 0.2, "sawtooth"), 150);
-  }, [playTone]);
+    queueTone(220, 0.2, "sawtooth", 150);
+  }, [playTone, queueTone]);
 
   const playClick = useCallback(() => {
     playTone(800, 0.05, "square");
