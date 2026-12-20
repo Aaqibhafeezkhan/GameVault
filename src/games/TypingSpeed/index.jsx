@@ -3,9 +3,34 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { SENTENCES } from "../../utils/wordBank";
-import { useTimer } from "../../hooks/useTimer";
 
 const GAME_DURATION = 60;
+
+function useRemainingSeconds(running) {
+  const [seconds, setSeconds] = useState(GAME_DURATION);
+  const remainingMs = useRef(GAME_DURATION * 1000);
+
+  useEffect(() => {
+    if (!running) return;
+
+    const deadline = performance.now() + remainingMs.current;
+    let timeout;
+    function tick() {
+      const ms = Math.max(0, deadline - performance.now());
+      setSeconds(Math.ceil(ms / 1000));
+      if (ms > 0) timeout = setTimeout(tick, Math.ceil(ms % 1000 || 1000));
+    }
+    tick();
+
+    return () => {
+      clearTimeout(timeout);
+      // Keep the partial second too, otherwise frequent pauses grant extra time.
+      remainingMs.current = Math.max(0, deadline - performance.now());
+    };
+  }, [running]);
+
+  return seconds;
+}
 
 export default function TypingSpeed() {
   const [started, setStarted] = useState(false);
@@ -14,22 +39,16 @@ export default function TypingSpeed() {
   const [wpm, setWpm] = useState(0);
   const [accuracy, setAccuracy] = useState(100);
   const inputRef = useRef(null);
-  const { setScore, setGameOver } = useGameShell();
-  const {
-    elapsed,
-    start: startTimer,
-    stop: stopTimer,
-  } = useTimer(true, GAME_DURATION);
-  const elapsedRef = useRef(0);
-  elapsedRef.current = elapsed;
+  const { paused, gameOver, setScore, setGameOver } = useGameShell();
+  const running = started && !paused && !gameOver;
+  const remainingSeconds = useRemainingSeconds(running);
 
   useEffect(() => {
-    if (elapsed === 0 && started) {
-      stopTimer();
+    if (running && remainingSeconds === 0) {
       setScore(wpm);
       setGameOver(true);
     }
-  }, [elapsed, started, wpm, stopTimer, setScore, setGameOver]);
+  }, [running, remainingSeconds, wpm, setScore, setGameOver]);
 
   const begin = useCallback(() => {
     const p = SENTENCES[Math.floor(Math.random() * SENTENCES.length)];
@@ -38,12 +57,12 @@ export default function TypingSpeed() {
     setWpm(0);
     setAccuracy(100);
     setStarted(true);
-    startTimer();
     setTimeout(() => inputRef.current?.focus(), 0);
-  }, [startTimer]);
+  }, []);
 
   const handleInput = useCallback(
     (e) => {
+      if (!running) return;
       const pasted = e.nativeEvent?.inputType?.startsWith("insertFromPaste");
       if (pasted) {
         e.target.value = typed;
@@ -53,7 +72,7 @@ export default function TypingSpeed() {
       const val = e.target.value;
       setTyped(val);
 
-      const elapsed = GAME_DURATION - elapsedRef.current + 1;
+      const elapsed = GAME_DURATION - remainingSeconds + 1;
       const minutes = elapsed / 60;
       const correct = val.split("").filter((ch, i) => ch === passage[i]).length;
       const totalTyped = val.length;
@@ -66,12 +85,11 @@ export default function TypingSpeed() {
       setScore(newWpm);
 
       if (val === passage) {
-        stopTimer();
         setScore(newWpm);
         setGameOver(true);
       }
     },
-    [passage, typed, stopTimer, setScore, setGameOver],
+    [passage, typed, running, remainingSeconds, setScore, setGameOver],
   );
 
   if (!started) {
@@ -98,7 +116,7 @@ export default function TypingSpeed() {
           <SStatLabel>ACCURACY</SStatLabel>
         </SStat>
         <SStat>
-          <SStatNum $warn={elapsed <= 10}>{elapsed}</SStatNum>
+          <SStatNum $warn={remainingSeconds <= 10}>{remainingSeconds}</SStatNum>
           <SStatLabel>SECONDS</SStatLabel>
         </SStat>
       </SStats>
