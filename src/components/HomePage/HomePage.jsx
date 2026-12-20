@@ -5,6 +5,7 @@ import { theme } from "../../styles/theme";
 import { gamesData } from "../../data/gamesData";
 import { getStoredBest } from "../../utils/bestScore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
+import { SORT_MODES, sortGames } from "./catalogSort";
 
 const CATEGORIES = [
   "All",
@@ -25,20 +26,24 @@ const DIFFICULTY_COLORS = {
 export default function HomePage() {
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
+  const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
   const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
 
   const filtered = useMemo(() => {
-    return gamesData.filter((g) => {
+    const matches = gamesData.filter((g) => {
       const matchCat = category === "All" || (category === "Favorites" ? favoriteSlugs.includes(g.slug) : g.category === category);
       const matchSearch =
         g.title.toLowerCase().includes(search.toLowerCase()) ||
         g.description.toLowerCase().includes(search.toLowerCase());
       return matchCat && matchSearch;
     });
-  }, [search, category, favoriteSlugs.join("|")]);
+    return sortGames(matches, sortMode);
+  }, [search, category, sortMode, favoriteSlugs.join("|")]);
+
+  const resetFilters = () => { setSearch(""); setCategory("All"); setSortMode(SORT_MODES.DEFAULT); };
 
   return (
     <SPage>
@@ -80,13 +85,25 @@ export default function HomePage() {
             </SFilterBtn>
           ))}
         </SFilterRow>
+        <SSortRow>
+          <SSortLabel htmlFor="game-sort">Sort games</SSortLabel>
+          <SSortSelect
+            id="game-sort"
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value)}
+          >
+            <option value={SORT_MODES.DEFAULT}>Default order</option>
+            <option value={SORT_MODES.TITLE}>Title (A–Z)</option>
+            <option value={SORT_MODES.DIFFICULTY}>Difficulty (Easy to Hard)</option>
+          </SSortSelect>
+        </SSortRow>
       </SControls>
 
       <SResultsBar>
         <SResultCount role="status" aria-live="polite" aria-atomic="true">
           {filtered.length} game{filtered.length !== 1 ? "s" : ""}
         </SResultCount>
-        {(search || category !== "All") && <SClear onClick={() => { setSearch(""); setCategory("All"); }}>Reset filters</SClear>}
+        {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
       </SResultsBar>
 
       {recentGames.length > 0 && (
@@ -127,7 +144,7 @@ export default function HomePage() {
             </SCard>);
         })}
       </SGrid>
-      {filtered.length === 0 && <SEmpty><p>No games match these filters.</p><SClear onClick={() => { setSearch(""); setCategory("All"); }}>Clear filters</SClear></SEmpty>}
+      {filtered.length === 0 && <SEmpty><p>No games match these filters.</p><SClear onClick={resetFilters}>Clear filters</SClear></SEmpty>}
     </SPage>
   );
 }
@@ -284,6 +301,39 @@ const SFilterBtn = styled.button`
   @media (max-width: 420px), (pointer: coarse) {
     min-height: 44px;
     min-width: 44px;
+  }
+`;
+
+const SSortRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[2]}px;
+  flex-wrap: wrap;
+`;
+
+const SSortLabel = styled.label`
+  font-family: ${theme.font.mono};
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: ${theme.colors.textMuted};
+  letter-spacing: 0.05em;
+`;
+
+const SSortSelect = styled.select`
+  background: ${theme.colors.bg};
+  border: 1px solid ${theme.colors.border};
+  border-radius: 999px;
+  color: ${theme.colors.text};
+  padding: 7px 13px;
+  font-size: 0.82rem;
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
+  @media (max-width: 420px), (pointer: coarse) {
+    min-height: 44px;
   }
 `;
 
