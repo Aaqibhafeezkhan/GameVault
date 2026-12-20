@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import styled, { keyframes } from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
@@ -28,9 +28,23 @@ const DEFAULT_PET = {
 export default function VirtualPet() {
   const [pet, setPet] = useLocalStorage("gv_virtual_pet", DEFAULT_PET);
   const [anim, setAnim] = useState(null);
-  const { setScore } = useGameShell();
+  const { paused, setScore } = useGameShell();
+  const pausedAt = useRef(null);
 
   useEffect(() => {
+    if (paused) {
+      pausedAt.current ??= Date.now();
+      return;
+    }
+    if (pausedAt.current !== null) {
+      // Shift only the time spent paused, keeping any pending offline or partial tick.
+      const pausedMs = Math.max(0, Date.now() - pausedAt.current);
+      pausedAt.current = null;
+      setPet((prev) => Number.isFinite(prev.lastSaved)
+        ? { ...prev, lastSaved: prev.lastSaved + pausedMs }
+        : prev);
+    }
+
     const interval = setInterval(() => {
       setPet((prev) => {
         const next = decayPet(prev, Date.now());
@@ -39,7 +53,7 @@ export default function VirtualPet() {
       });
     }, TICK_MS);
     return () => clearInterval(interval);
-  }, [setPet, setScore]);
+  }, [paused, setPet, setScore]);
 
   const feed = useCallback(() => {
     setPet((p) => ({
