@@ -14,7 +14,7 @@ export const ThemeModeContext = createContext(null);
 
 const GameComponents = {
   "tic-tac-toe": lazy(() => import("./games/TicTacToe")),
-  "rock-paper-scissors": lazy(() => import("./games/RPSLizardSpock")),
+  "rock-paper-scissors": lazy(() => import("./games/RockPaperScissors")),
   snake: lazy(() => import("./games/Snake")),
   "memory-game": lazy(() => import("./games/MemoryGame")),
   "whack-a-mole": lazy(() => import("./games/WhackAMole")),
