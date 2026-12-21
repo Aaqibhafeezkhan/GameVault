@@ -26,7 +26,7 @@ test("Sudoku fits narrow touch screens without shrinking the desktop board", asy
       if (mobile) await easy.tap();
       else await easy.click();
 
-      const board = page.getByRole("region", { name: "Sudoku board" });
+      const board = page.getByRole("grid", { name: "Sudoku board" });
       await board.waitFor();
       const box = await board.boundingBox();
       assert.ok(box.x >= 0 && box.x + box.width <= width,
@@ -35,7 +35,7 @@ test("Sudoku fits narrow touch screens without shrinking the desktop board", asy
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), width);
       if (!mobile) assert.equal(box.width, 400, "desktop board keeps its original size");
 
-      const cells = board.locator(":scope > div");
+      const cells = board.getByRole("button");
       assert.equal(await cells.count(), 81);
       const cellBoxes = await cells.evaluateAll((nodes) =>
         nodes.map((node) => node.getBoundingClientRect().toJSON()));

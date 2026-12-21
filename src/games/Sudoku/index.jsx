@@ -7,13 +7,25 @@ import { useTimer } from "../../hooks/useTimer";
 
 const CLUES = { Easy: 36, Medium: 28, Hard: 22 };
 
+function describeCell(row, col, value, isFixed, hasConflict) {
+  const parts = [
+    `Row ${row + 1}, column ${col + 1}`,
+    value ? String(value) : "empty",
+  ];
+  if (isFixed) parts.push("fixed clue");
+  if (hasConflict) parts.push("conflict");
+  return parts.join(", ");
+}
+
 export default function Sudoku() {
   const [difficulty, setDifficulty] = useState(null);
   const [board, setBoard] = useState([]);
   const [solution, setSolution] = useState([]);
   const [fixed, setFixed] = useState([]);
   const [selected, setSelected] = useState(null);
+  const [focusIndex, setFocusIndex] = useState(0);
   const [conflicts, setConflicts] = useState([]);
+  const cellRefs = useRef([]);
   const completed = useRef(false);
   const { setScore, gameOver, setGameOver } = useGameShell();
   const { elapsed, start: startTimer, stop: stopTimer, reset: resetTimer } = useTimer();
@@ -36,6 +48,7 @@ export default function Sudoku() {
       setFixed(fixedCells);
       setConflicts(Array.from({ length: 9 }, () => Array(9).fill(false)));
       setSelected(null);
+      setFocusIndex(0);
       setScore(0);
       resetTimer();
       startTimer();
@@ -43,8 +56,9 @@ export default function Sudoku() {
     [setScore, resetTimer, startTimer],
   );
 
-  const handleCellClick = useCallback((r, c) => {
+  const handleCellSelect = useCallback((r, c) => {
     setSelected([r, c]);
+    setFocusIndex(r * 9 + c);
   }, []);
 
   const applyMove = useCallback(
@@ -79,13 +93,67 @@ export default function Sudoku() {
 
   const handleKey = useCallback(
     (e) => {
-      const num = parseInt(e.key);
-      if (num >= 1 && num <= 9) enterNumber(num);
-      if (e.key === "Backspace" || e.key === "0" || e.key === "Delete") {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.nativeEvent?.isComposing) return;
+      if (/^[1-9]$/.test(e.key)) {
+        enterNumber(Number(e.key));
+      } else if (e.key === "Backspace" || e.key === "0" || e.key === "Delete") {
         enterNumber(0);
       }
     },
     [enterNumber],
+  );
+
+  const handleCellKey = useCallback(
+    (e, r, c) => {
+      if (e.altKey || e.metaKey || e.nativeEvent?.isComposing) return;
+      if (e.ctrlKey && e.key !== "Home" && e.key !== "End") return;
+
+      let nextRow = r;
+      let nextCol = c;
+      switch (e.key) {
+        case "ArrowUp":
+          nextRow = Math.max(0, r - 1);
+          break;
+        case "ArrowDown":
+          nextRow = Math.min(8, r + 1);
+          break;
+        case "ArrowLeft":
+          nextCol = Math.max(0, c - 1);
+          break;
+        case "ArrowRight":
+          nextCol = Math.min(8, c + 1);
+          break;
+        case "Home":
+          nextCol = 0;
+          if (e.ctrlKey) nextRow = 0;
+          break;
+        case "End":
+          nextCol = 8;
+          if (e.ctrlKey) nextRow = 8;
+          break;
+        default: {
+          if (e.ctrlKey) return;
+          if (/^[1-9]$/.test(e.key)) {
+            e.preventDefault?.();
+            e.stopPropagation?.();
+            applyMove(r, c, Number(e.key));
+          } else if (e.key === "Backspace" || e.key === "0" || e.key === "Delete") {
+            e.preventDefault?.();
+            e.stopPropagation?.();
+            applyMove(r, c, 0);
+          }
+          return;
+        }
+      }
+
+      e.preventDefault?.();
+      e.stopPropagation?.();
+      const nextIndex = nextRow * 9 + nextCol;
+      setFocusIndex(nextIndex);
+      setSelected([nextRow, nextCol]);
+      cellRefs.current[nextIndex]?.focus();
+    },
+    [applyMove],
   );
 
   const hint = useCallback(() => {
@@ -130,38 +198,65 @@ export default function Sudoku() {
   }
 
   return (
-    <SWrapper onKeyDown={handleKey} tabIndex={0}>
-      <SGrid role="region" aria-label="Sudoku board">
-        {board.map((row, r) =>
-          row.map((val, c) => (
-            <SCell
-              key={`${r}-${c}`}
-              onClick={() => handleCellClick(r, c)}
-              $selected={isSelected(r, c)}
-              $related={isRelated(r, c)}
-              $sameNum={isSameNum(r, c)}
-              $conflict={conflicts[r]?.[c]}
-              $fixed={fixed[r]?.[c]}
-              $borderRight={c % 3 === 2 && c !== 8}
-              $borderBottom={r % 3 === 2 && r !== 8}
-            >
-              {val || ""}
-            </SCell>
-          )),
-        )}
+    <SWrapper onKeyDown={handleKey}>
+      <SGrid role="grid" aria-label="Sudoku board">
+        {board.map((row, r) => (
+          <SRow key={r} role="row">
+            {row.map((val, c) => {
+              const index = r * 9 + c;
+              const isFixed = Boolean(fixed[r]?.[c]);
+              const hasConflict = Boolean(conflicts[r]?.[c]);
+              const cellSelected = Boolean(isSelected(r, c));
+              return (
+                <SGridCell
+                  key={c}
+                  role="gridcell"
+                  aria-readonly={isFixed}
+                  aria-selected={cellSelected}
+                  aria-invalid={hasConflict || undefined}
+                >
+                  <SCell
+                    ref={(el) => {
+                      cellRefs.current[index] = el;
+                    }}
+                    type="button"
+                    tabIndex={index === focusIndex ? 0 : -1}
+                    aria-label={describeCell(r, c, val, isFixed, hasConflict)}
+                    onClick={() => handleCellSelect(r, c)}
+                    onFocus={() => handleCellSelect(r, c)}
+                    onKeyDown={(e) => handleCellKey(e, r, c)}
+                    $selected={cellSelected}
+                    $related={isRelated(r, c)}
+                    $sameNum={isSameNum(r, c)}
+                    $conflict={hasConflict}
+                    $fixed={isFixed}
+                    $borderRight={c % 3 === 2 && c !== 8}
+                    $borderBottom={r % 3 === 2 && r !== 8}
+                  >
+                    {val || ""}
+                  </SCell>
+                </SGridCell>
+              );
+            })}
+          </SRow>
+        ))}
       </SGrid>
       <SNumpad>
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => (
-          <SNumBtn key={n} onClick={() => enterNumber(n)}>
+          <SNumBtn key={n} type="button" onClick={() => enterNumber(n)}>
             {n}
           </SNumBtn>
         ))}
-        <SNumBtn onClick={() => enterNumber(0)}>
+        <SNumBtn
+          type="button"
+          aria-label="Clear cell"
+          onClick={() => enterNumber(0)}
+        >
           ✕
         </SNumBtn>
       </SNumpad>
       <SActions>
-        <SHintBtn onClick={hint}>Hint (-50pts)</SHintBtn>
+        <SHintBtn type="button" onClick={hint}>Hint (-50pts)</SHintBtn>
         <STimer>Time: {elapsed}s</STimer>
       </SActions>
     </SWrapper>
@@ -214,10 +309,24 @@ const SGrid = styled.div`
   display: grid;
   width: 100%;
   aspect-ratio: 1;
-  grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr));
+  grid-template-rows: repeat(9, minmax(0, 1fr));
   border: 2px solid ${theme.colors.textMuted};
 `;
-const SCell = styled.div`
+const SRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(9, minmax(0, 1fr));
+  min-height: 0;
+`;
+const SGridCell = styled.div`
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+`;
+const SCell = styled.button`
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: none;
   background: ${(p) =>
     p.$selected
       ? theme.colors.accent + "33"
@@ -250,6 +359,10 @@ const SCell = styled.div`
         : theme.colors.accent};
   font-weight: ${(p) => (p.$fixed ? "700" : "400")};
   transition: background 100ms ease-out;
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: -2px;
+  }
 `;
 const SNumpad = styled.div`
   display: flex;
