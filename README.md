@@ -49,7 +49,9 @@ GameVault can be deployed to GitHub Pages using the GitHub Actions workflow in `
 
 ## Contributing
 
-Contributions are welcome. Start with the [contribution guide](CONTRIBUTING.md), browse [open issues](https://github.com/Aaqibhafeezkhan/GameVault/issues), and check for the `good first issue`, `help wanted`, or `up-for-grabs` labels.
+Contributions are welcome, including game improvements, bug fixes, accessibility work, tests, and documentation. Start with the [contribution guide](CONTRIBUTING.md), then choose an open, unassigned task: [good first issues](https://github.com/Aaqibhafeezkhan/GameVault/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22) · [up for grabs](https://github.com/Aaqibhafeezkhan/GameVault/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3Aup-for-grabs) · [help wanted](https://github.com/Aaqibhafeezkhan/GameVault/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22help+wanted%22).
+
+Before starting, comment on the issue with your intended approach so maintainers and other contributors can avoid duplicate work.
 
 Please follow the [Code of Conduct](CODE_OF_CONDUCT.md). To report a security concern, see [SECURITY.md](SECURITY.md).
 
