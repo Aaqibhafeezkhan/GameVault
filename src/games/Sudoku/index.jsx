@@ -131,7 +131,7 @@ export default function Sudoku() {
 
   return (
     <SWrapper onKeyDown={handleKey} tabIndex={0}>
-      <SGrid>
+      <SGrid role="region" aria-label="Sudoku board">
         {board.map((row, r) =>
           row.map((val, c) => (
             <SCell
@@ -206,17 +206,18 @@ const SWrapper = styled.div`
   display: flex;
   flex-direction: column;
   align-items: center;
+  width: min(100%, 400px);
   gap: ${theme.space[3]}px;
   outline: none;
 `;
 const SGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(9, 44px);
+  width: 100%;
+  aspect-ratio: 1;
+  grid-template: repeat(9, minmax(0, 1fr)) / repeat(9, minmax(0, 1fr));
   border: 2px solid ${theme.colors.textMuted};
 `;
 const SCell = styled.div`
-  width: 44px;
-  height: 44px;
   background: ${(p) =>
     p.$selected
       ? theme.colors.accent + "33"
