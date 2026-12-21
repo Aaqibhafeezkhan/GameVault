@@ -2,11 +2,22 @@
 
 Thanks for helping improve GameVault. Bug fixes, accessibility improvements, documentation, tests, and new games are welcome.
 
+## Find and claim work
+
+Start with currently open, unassigned tasks:
+
+- [Good first issues](https://github.com/Aaqibhafeezkhan/GameVault/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22good+first+issue%22) are small, clearly scoped starting points.
+- [Up-for-grabs issues](https://github.com/Aaqibhafeezkhan/GameVault/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3Aup-for-grabs) are open for contributors; read each issue for expected complexity.
+- [Help-wanted issues](https://github.com/Aaqibhafeezkhan/GameVault/issues?q=is%3Aissue+is%3Aopen+no%3Aassignee+label%3A%22help+wanted%22) are areas where maintainers are explicitly inviting help.
+
+Before you begin, comment on the issue with a short note about the approach you plan to take. Check that it is not assigned and that no active pull request already covers it. For a substantial change or new game, wait for maintainer feedback on scope before investing heavily. If the issue is no longer available, choose another rather than duplicating work.
+
+Keep one issue per pull request. Link the issue in the pull request description (for example, `Closes #123`) so the work and discussion stay connected.
+
 ## Before you start
 
-- Browse the [open issues](https://github.com/Aaqibhafeezkhan/GameVault/issues) and look for `good first issue`, `help wanted`, or `up-for-grabs`.
 - For a substantial change or a new game, open or comment on an issue first so we can agree on the approach.
-- Keep changes focused. If possible, work on one issue per pull request.
+- Keep changes focused and avoid unrelated refactoring.
 
 ## Set up locally
 
@@ -14,7 +25,9 @@ Thanks for helping improve GameVault. Bug fixes, accessibility improvements, doc
 2. Fork the repository and clone your fork.
 3. Install dependencies with `npm ci`.
 4. Start the development server with `npm run dev`.
-5. Create a production build with `npm run build`.
+5. Run the unit/integration suite with `npm test`.
+6. Create a production build with `npm run build`.
+7. For browser interaction changes, run `npm run test:browser` when a supported browser is available.
 
 ## Making a change
 
