@@ -3,7 +3,7 @@ import test from "node:test";
 import { chromium } from "playwright-core";
 import { createServer } from "vite";
 
-test("Bingo only lets players toggle drawn numbers with the keyboard or pointer", async (t) => {
+async function startBingo(t) {
   const server = await createServer({ base: "/", server: { host: "127.0.0.1", port: 0 } });
   t.after(() => server.close());
   await server.listen();
@@ -12,7 +12,11 @@ test("Bingo only lets players toggle drawn numbers with the keyboard or pointer"
   const page = await browser.newPage();
   await page.goto(server.resolvedUrls.local[0] + "#/game/bingo");
   await page.getByRole("button", { name: "Start Game", exact: true }).click();
+  return page;
+}
 
+test("Bingo only lets players toggle drawn numbers with the keyboard or pointer", async (t) => {
+  const page = await startBingo(t);
   const free = page.getByRole("button", { name: "FREE", exact: true });
   assert.equal(await free.count(), 1);
   assert.ok(await free.isDisabled());
@@ -35,4 +39,18 @@ test("Bingo only lets players toggle drawn numbers with the keyboard or pointer"
   assert.equal(await cell.getAttribute("aria-pressed"), "false");
   await cell.click();
   assert.equal(await cell.getAttribute("aria-pressed"), "true");
+});
+
+test("restarting Bingo clears previous draws and restores a full bag", async (t) => {
+  const page = await startBingo(t);
+  const draw = page.getByRole("button", { name: "Draw Number" });
+  await draw.click();
+  await page.getByRole("button", { name: "Restart game" }).click();
+  await page.getByRole("button", { name: "Start Game", exact: true }).click();
+
+  assert.ok(await page.getByText("0 numbers drawn", { exact: true }).isVisible());
+  assert.equal(await page.getByRole("button", { name: /^\d+$/, disabled: false }).count(), 0);
+  for (let i = 0; i < 75; i++) await draw.click();
+  assert.ok(await draw.isDisabled());
+  assert.ok(await page.getByText("75 numbers drawn", { exact: true }).isVisible());
 });

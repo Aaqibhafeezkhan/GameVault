@@ -3,8 +3,8 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useTimer } from "../../hooks/useTimer";
+import { createDrawBag } from "./drawBag";
 
-const COLS = 75;
 const GAME_DURATION = 60;
 const BINGO_SIZE = 5;
 
@@ -44,11 +44,7 @@ function checkBingo(card) {
 
 export default function Bingo() {
   const [card, setCard] = useState(generateCard);
-  const [bag, setBag] = useState(() =>
-    Array.from({ length: COLS }, (_, i) => i + 1).sort(
-      () => Math.random() - 0.5,
-    ),
-  );
+  const [bag, setBag] = useState(createDrawBag);
   const [drawn, setDrawn] = useState([]);
   const [current, setCurrent] = useState(null);
   const [bingo, setBingo] = useState(false);
@@ -69,10 +65,7 @@ export default function Bingo() {
 
   const begin = useCallback(() => {
     setCard(generateCard());
-    const newBag = Array.from({ length: COLS }, (_, i) => i + 1).sort(
-      () => Math.random() - 0.5,
-    );
-    setBag(newBag);
+    setBag(createDrawBag());
     setDrawn([]);
     setCurrent(null);
     setBingo(false);
