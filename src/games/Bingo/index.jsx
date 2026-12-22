@@ -123,34 +123,43 @@ export default function Bingo() {
         <SDrawnCount>{drawn.length} numbers drawn</SDrawnCount>
       </STopRow>
       <SCurrentNumber>{current ? current : "—"}</SCurrentNumber>
-      <SCard>
-        <SHeaderRow>
-          {LETTERS.split("").map((l) => (
-            <SHeader key={l}>{l}</SHeader>
+      <SCard aria-label="Bingo card">
+        <thead>
+          <tr>
+            {LETTERS.split("").map((letter) => (
+              <SHeader key={letter} scope="col">
+                {letter}
+              </SHeader>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {[0, 1, 2, 3, 4].map((r) => (
+            <tr key={r}>
+              {LETTERS.split("").map((letter, c) => {
+                const cell = card.find((cl) => cl.r === r && cl.c === c);
+                const available = !bingo && drawn.includes(cell.n);
+                const free = cell.n === "FREE";
+                return (
+                  <td key={letter}>
+                    <SCell
+                      type="button"
+                      aria-label={`${letter} ${free ? "FREE center" : cell.n}`}
+                      disabled={!available}
+                      aria-pressed={cell.marked}
+                      $marked={cell.marked}
+                      $free={free}
+                      $callable={available && !cell.marked}
+                      onClick={() => markCell(card.indexOf(cell))}
+                    >
+                      {cell.n}
+                    </SCell>
+                  </td>
+                );
+              })}
+            </tr>
           ))}
-        </SHeaderRow>
-        {[0, 1, 2, 3, 4].map((r) => (
-          <SRow key={r}>
-            {[0, 1, 2, 3, 4].map((c) => {
-              const cell = card.find((cl) => cl.r === r && cl.c === c);
-              const available = !bingo && drawn.includes(cell.n);
-              return (
-                <SCell
-                  key={c}
-                  type="button"
-                  disabled={!available}
-                  aria-pressed={cell.marked}
-                  $marked={cell.marked}
-                  $free={cell.n === "FREE"}
-                  $callable={available && !cell.marked}
-                  onClick={() => markCell(card.indexOf(cell))}
-                >
-                  {cell.n}
-                </SCell>
-              );
-            })}
-          </SRow>
-        ))}
+        </tbody>
       </SCard>
       {bingo && <SBingo>🎉 BINGO!</SBingo>}
       <SRecentRow>
@@ -225,37 +234,26 @@ const SCurrentNumber = styled.div`
   font-weight: 700;
   color: ${theme.colors.accent};
 `;
-const SCard = styled.div`
+const SCard = styled.table`
   background: ${theme.colors.surface};
   border: 1px solid ${theme.colors.border};
   border-radius: ${theme.radius.md};
-  padding: ${theme.space[2]}px;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  border-spacing: 2px;
+  padding: ${theme.space[2] - 2}px;
 `;
-const SHeaderRow = styled.div`
-  display: flex;
-  gap: 2px;
-`;
-const SHeader = styled.div`
+const SHeader = styled.th`
   width: 52px;
   height: 28px;
   background: ${theme.colors.accent}22;
   border-radius: 2px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  text-align: center;
   font-family: ${theme.font.display};
   font-size: 1rem;
   font-weight: 700;
   color: ${theme.colors.accent};
 `;
-const SRow = styled.div`
-  display: flex;
-  gap: 2px;
-`;
 const SCell = styled.button`
+  display: block;
   padding: 0;
   width: 52px;
   height: 44px;
