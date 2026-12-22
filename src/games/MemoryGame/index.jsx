@@ -250,7 +250,7 @@ const SGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(${(p) => p.$size}, 1fr);
   gap: 6px;
-  max-width: min(90vw, 560px);
+  width: min(90vw, 560px);
 `;
 
 const SCardWrapper = styled.button`
