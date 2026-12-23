@@ -1,11 +1,12 @@
 import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { gamesData } from "../../data/gamesData";
 import { getStoredBest } from "../../utils/bestScore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
+import { pickRandomGame } from "./catalogRandom";
 import { filterGames } from "./catalogFilter";
 
 const CATEGORIES = [
@@ -25,6 +26,7 @@ const DIFFICULTY_COLORS = {
 };
 
 export default function HomePage() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("All");
   const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
@@ -39,6 +41,13 @@ export default function HomePage() {
   }, [search, category, sortMode, favoriteSlugs.join("|")]);
 
   const resetFilters = () => { setSearch(""); setCategory("All"); setSortMode(SORT_MODES.DEFAULT); };
+
+  // Picks only from the current filtered results, so search/category/sort
+  // are respected; does nothing when there are no results.
+  const surpriseMe = () => {
+    const game = pickRandomGame(filtered);
+    if (game) navigate("/game/" + game.slug);
+  };
 
   return (
     <SPage>
@@ -98,7 +107,17 @@ export default function HomePage() {
         <SResultCount role="status" aria-live="polite" aria-atomic="true">
           {filtered.length} game{filtered.length !== 1 ? "s" : ""}
         </SResultCount>
-        {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
+        <SResultsActions>
+          <SSurprise
+            type="button"
+            onClick={surpriseMe}
+            disabled={filtered.length === 0}
+            aria-label="Surprise me: open a random game from the current results"
+          >
+            🎲 Surprise me
+          </SSurprise>
+          {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
+        </SResultsActions>
       </SResultsBar>
 
       {recentGames.length > 0 && (
@@ -372,6 +391,45 @@ const SClear = styled.button`
     outline: 2px solid ${theme.colors.accent};
     outline-offset: 2px;
     border-radius: 2px;
+  }
+`;
+
+const SResultsActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[3]}px;
+`;
+
+const SSurprise = styled.button`
+  background: ${theme.colors.bg};
+  border: 1px solid ${theme.colors.accent}66;
+  color: ${theme.colors.accent};
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-family: ${theme.font.mono};
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 150ms ease-out, background 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+
+  &:hover:not(:disabled) {
+    border-color: ${theme.colors.accent};
+    transform: translateY(-1px);
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 420px), (pointer: coarse) {
+    min-height: 44px;
+    min-width: 44px;
   }
 `;
 
