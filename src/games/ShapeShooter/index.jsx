@@ -4,6 +4,11 @@ import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useGameLoop } from "../../hooks/useGameLoop";
 import { useTimer } from "../../hooks/useTimer";
+import {
+  attemptKeyboardHit,
+  isArrowKey,
+  moveSelection,
+} from "./keyboard";
 
 const CANVAS_WIDTH = 500;
 const CANVAS_HEIGHT = 500;
@@ -73,6 +78,10 @@ export default function ShapeShooter() {
   const shapesRef = useRef([]);
   const scoreRef = useRef(0);
   const frameRef = useRef(0);
+  const selectedIdRef = useRef(null);
+  const [announcement, setAnnouncement] = useState(
+    "Press an arrow key to select a target, then Enter or Space to shoot it.",
+  );
   const { setScore, setGameOver } = useGameShell();
   const {
     elapsed,
@@ -104,12 +113,28 @@ export default function ShapeShooter() {
     shapesRef.current = shapesRef.current.filter(
       (s) => now - s.born < SHRINK_TIME + 200,
     );
+    if (
+      selectedIdRef.current !== null &&
+      !shapesRef.current.some((s) => s.id === selectedIdRef.current)
+    ) {
+      selectedIdRef.current = null;
+    }
 
     ctx.fillStyle = "#0a0a0f";
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     for (const s of shapesRef.current) {
       const frac = Math.max(0, 1 - (now - s.born) / SHRINK_TIME);
       drawShape(ctx, s, frac);
+      if (s.id === selectedIdRef.current && frac > 0) {
+        // Visible keyboard selection indicator around the active target.
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.arc(s.x, s.y, s.r * frac + 8, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
     }
   }, started);
 
@@ -129,6 +154,7 @@ export default function ShapeShooter() {
         const dist = Math.hypot(mx - s.x, my - s.y);
         if (dist < cr + 4) {
           shapesRef.current.splice(i, 1);
+          if (selectedIdRef.current === s.id) selectedIdRef.current = null;
           scoreRef.current += POINTS[s.type];
           setScore(scoreRef.current);
           break;
@@ -138,14 +164,77 @@ export default function ShapeShooter() {
     [started, setScore],
   );
 
+  const handleKeyDown = useCallback(
+    (e) => {
+      if (!started) return;
+      if (isArrowKey(e.key)) {
+        e.preventDefault();
+        const next = moveSelection(
+          shapesRef.current,
+          selectedIdRef.current,
+          e.key,
+        );
+        if (!next) {
+          setAnnouncement("No targets yet. Wait for a shape to appear.");
+          return;
+        }
+        selectedIdRef.current = next.id;
+        setAnnouncement(
+          `Selected ${next.type}, worth ${POINTS[next.type]} points. Press Enter or Space to shoot.`,
+        );
+        return;
+      }
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        const { hit, shape, remaining } = attemptKeyboardHit(
+          shapesRef.current,
+          selectedIdRef.current,
+          Date.now(),
+          SHRINK_TIME,
+        );
+        if (!hit) {
+          selectedIdRef.current = null;
+          setAnnouncement(
+            "Miss. Press an arrow key to select a target first.",
+          );
+          return;
+        }
+        shapesRef.current = remaining;
+        scoreRef.current += POINTS[shape.type];
+        setScore(scoreRef.current);
+        // Move straight to the oldest remaining target so keyboard play
+        // can continue without an extra selection keypress.
+        const next = remaining[0] ?? null;
+        selectedIdRef.current = next ? next.id : null;
+        setAnnouncement(
+          `Hit ${shape.type} for ${POINTS[shape.type]} points. Score ${scoreRef.current}.` +
+            (next
+              ? ` Selected ${next.type}, worth ${POINTS[next.type]} points.`
+              : " Press an arrow key when the next target appears."),
+        );
+      }
+    },
+    [started, setScore],
+  );
+
   const begin = useCallback(() => {
     shapesRef.current = [];
     scoreRef.current = 0;
     frameRef.current = 0;
+    selectedIdRef.current = null;
+    setAnnouncement(
+      "Press an arrow key to select a target, then Enter or Space to shoot it.",
+    );
     setScore(0);
     setStarted(true);
     startTimer();
   }, [setScore, startTimer]);
+
+  // Move focus to the game area when play starts so keyboard controls
+  // work immediately, without an extra Tab stop hunt.
+  useEffect(() => {
+    if (started) canvasRef.current?.focus?.();
+  }, [started]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -166,8 +255,9 @@ export default function ShapeShooter() {
       <SDiffScreen>
         <SDiffTitle>Shape Shooter</SDiffTitle>
         <SDiffDesc>
-          Click shapes before they shrink away! Pentagon=50, Triangle=30,
-          Square=20, Circle=10
+          Click shapes before they shrink away, or use the arrow keys to
+          select a shape and Enter or Space to shoot it! Pentagon=50,
+          Triangle=30, Square=20, Circle=10
         </SDiffDesc>
         <SDiffBtn onClick={begin}>Start</SDiffBtn>
       </SDiffScreen>
@@ -181,8 +271,20 @@ export default function ShapeShooter() {
         ref={canvasRef}
         width={CANVAS_WIDTH}
         height={CANVAS_HEIGHT}
+        tabIndex={0}
+        role="application"
+        aria-label="Shape Shooter game area"
+        aria-describedby="shape-shooter-instructions"
         onClick={handleClick}
+        onKeyDown={handleKeyDown}
       />
+      <SInstructions id="shape-shooter-instructions">
+        Keyboard: arrow keys move the target selection, Enter or Space
+        shoots the selected shape.
+      </SInstructions>
+      <SStatus role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </SStatus>
     </SWrapper>
   );
 }
@@ -234,4 +336,23 @@ const SCanvas = styled.canvas`
   border-radius: ${theme.radius.md};
   cursor: crosshair;
   touch-action: none;
+  &:focus-visible {
+    outline: 3px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
+`;
+const SInstructions = styled.p`
+  color: ${theme.colors.textMuted};
+  font-family: ${theme.font.body};
+  font-size: 0.875rem;
+  text-align: center;
+  margin: 0;
+`;
+const SStatus = styled.p`
+  color: ${theme.colors.text};
+  font-family: ${theme.font.body};
+  font-size: 0.875rem;
+  text-align: center;
+  margin: 0;
+  min-height: 1.25em;
 `;
