@@ -22,6 +22,17 @@ const DIFFICULTY_COLORS = {
   Medium: theme.colors.warning,
   Hard: theme.colors.danger,
 };
+const SControls = styled.div`
+  background: ${theme.colors.surface};
+  border: 1px solid ${theme.colors.border};
+  border-radius: ${theme.radius.md};
+  padding: ${theme.space[3]}px;
+  box-shadow: ${theme.shadows.card};
+  display: flex;
+  flex-direction: column;
+  gap: ${theme.space[3]}px;
+  margin-bottom: ${theme.space[4]}px;
+`;
 
 export default function HomePage() {
   const [search, setSearch] = useState("");
@@ -30,11 +41,17 @@ export default function HomePage() {
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
-  const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
+  const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : [])
+    .map((item) => gamesData.find((game) => game.slug === item?.slug))
+    .filter(Boolean);
 
   const filtered = useMemo(() => {
     const matches = gamesData.filter((g) => {
-      const matchCat = category === "All" || (category === "Favorites" ? favoriteSlugs.includes(g.slug) : g.category === category);
+      const matchCat =
+        category === "All" ||
+        (category === "Favorites"
+          ? favoriteSlugs.includes(g.slug)
+          : g.category === category);
       const matchSearch =
         g.title.toLowerCase().includes(search.toLowerCase()) ||
         g.description.toLowerCase().includes(search.toLowerCase());
@@ -43,7 +60,11 @@ export default function HomePage() {
     return sortGames(matches, sortMode);
   }, [search, category, sortMode, favoriteSlugs.join("|")]);
 
-  const resetFilters = () => { setSearch(""); setCategory("All"); setSortMode(SORT_MODES.DEFAULT); };
+  const resetFilters = () => {
+    setSearch("");
+    setCategory("All");
+    setSortMode(SORT_MODES.DEFAULT);
+  };
 
   return (
     <SPage>
@@ -51,7 +72,10 @@ export default function HomePage() {
         <SIntroCopy>
           <SEyebrow>YOUR ARCADE, YOUR WAY</SEyebrow>
           <STitle>Pick a game. Make it count.</STitle>
-          <SSubtitle>Quick games, familiar classics, and small challenges whenever you want a break.</SSubtitle>
+          <SSubtitle>
+            Quick games, familiar classics, and small challenges whenever you
+            want a break.
+          </SSubtitle>
         </SIntroCopy>
         <SIntroCount>
           <SCountValue>{gamesData.length}</SCountValue>
@@ -94,7 +118,9 @@ export default function HomePage() {
           >
             <option value={SORT_MODES.DEFAULT}>Default order</option>
             <option value={SORT_MODES.TITLE}>Title (A–Z)</option>
-            <option value={SORT_MODES.DIFFICULTY}>Difficulty (Easy to Hard)</option>
+            <option value={SORT_MODES.DIFFICULTY}>
+              Difficulty (Easy to Hard)
+            </option>
           </SSortSelect>
         </SSortRow>
       </SControls>
@@ -103,17 +129,25 @@ export default function HomePage() {
         <SResultCount role="status" aria-live="polite" aria-atomic="true">
           {filtered.length} game{filtered.length !== 1 ? "s" : ""}
         </SResultCount>
-        {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
+        {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && (
+          <SClear onClick={resetFilters}>Reset filters</SClear>
+        )}
       </SResultsBar>
 
       {recentGames.length > 0 && (
         <SRecentSection aria-label="Recently played games">
           <SRecentHeading>Recently played</SRecentHeading>
-          <SRecentList>{recentGames.map(game => <SRecentLink key={game.slug} to={'/game/' + game.slug}>{game.title}</SRecentLink>)}</SRecentList>
+          <SRecentList>
+            {recentGames.map((game) => (
+              <SRecentLink key={game.slug} to={"/game/" + game.slug}>
+                {game.title}
+              </SRecentLink>
+            ))}
+          </SRecentList>
         </SRecentSection>
       )}
 
-      <SGrid>
+      <SGrid id="main-content" tabIndex={-1}>
         {filtered.map((game) => {
           const catColor =
             theme.categories[game.category] || theme.colors.accent;
@@ -121,30 +155,54 @@ export default function HomePage() {
           const isFavorite = favoriteSlugs.includes(game.slug);
           return (
             <SCard key={game.slug} $color={catColor}>
-              <SCardLink to={'/game/' + game.slug} aria-label={'Play ' + game.title}>
+              <SCardLink
+                to={"/game/" + game.slug}
+                aria-label={"Play " + game.title}
+              >
                 <SCardTop>
                   <SCardTitle>{game.title}</SCardTitle>
-                  <SDiffBadge $diff={game.difficulty}>{game.difficulty}</SDiffBadge>
+                  <SDiffBadge $diff={game.difficulty}>
+                    {game.difficulty}
+                  </SDiffBadge>
                 </SCardTop>
                 <SCardDesc>{game.description}</SCardDesc>
                 <SCardBottom>
                   <SCategoryTag $color={catColor}>{game.category}</SCategoryTag>
-                  <SPlayHint>Play <span aria-hidden="true">→</span></SPlayHint>
+                  <SPlayHint>
+                    Play <span aria-hidden="true">→</span>
+                  </SPlayHint>
                   {best > 0 && <SBestScore>BEST {best}</SBestScore>}
                 </SCardBottom>
               </SCardLink>
-              <SFavoriteButton type="button"
-                aria-label={isFavorite ? 'Remove ' + game.title + ' from favorites' : 'Add ' + game.title + ' to favorites'}
+              <SFavoriteButton
+                type="button"
+                aria-label={
+                  isFavorite
+                    ? "Remove " + game.title + " from favorites"
+                    : "Add " + game.title + " to favorites"
+                }
                 aria-pressed={isFavorite}
-                onClick={() => setFavorites(previous => {
-                  const current = Array.isArray(previous) ? previous : [];
-                  return current.includes(game.slug) ? current.filter(slug => slug !== game.slug) : [...current, game.slug];
-                })}
-              >{isFavorite ? '★' : '☆'}</SFavoriteButton>
-            </SCard>);
+                onClick={() =>
+                  setFavorites((previous) => {
+                    const current = Array.isArray(previous) ? previous : [];
+                    return current.includes(game.slug)
+                      ? current.filter((slug) => slug !== game.slug)
+                      : [...current, game.slug];
+                  })
+                }
+              >
+                {isFavorite ? "★" : "☆"}
+              </SFavoriteButton>
+            </SCard>
+          );
         })}
       </SGrid>
-      {filtered.length === 0 && <SEmpty><p>No games match these filters.</p><SClear onClick={resetFilters}>Clear filters</SClear></SEmpty>}
+      {filtered.length === 0 && (
+        <SEmpty>
+          <p>No games match these filters.</p>
+          <SClear onClick={resetFilters}>Clear filters</SClear>
+        </SEmpty>
+      )}
     </SPage>
   );
 }
@@ -216,18 +274,6 @@ const SCountLabel = styled.div`
   margin-top: 2px;
 `;
 
-const SControls = styled.div`
-  background: ${theme.colors.surface};
-  border: 1px solid ${theme.colors.border};
-  border-radius: ${theme.radius.md};
-  padding: ${theme.space[3]}px;
-  box-shadow: ${theme.shadows.card};
-  display: flex;
-  flex-direction: column;
-  gap: ${theme.space[3]}px;
-  margin-bottom: ${theme.space[4]}px;
-`;
-
 const SSearchWrap = styled.div`
   display: flex;
   align-items: center;
@@ -236,7 +282,9 @@ const SSearchWrap = styled.div`
   border: 1px solid ${theme.colors.border};
   border-radius: ${theme.radius.md};
   padding: 0 ${theme.space[3]}px;
-  transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+  transition:
+    border-color 150ms ease-out,
+    box-shadow 150ms ease-out;
   &:focus-within {
     border-color: ${theme.colors.accent};
     box-shadow: 0 0 0 3px rgba(101, 88, 211, 0.2);
@@ -278,15 +326,18 @@ const SFilterBtn = styled.button`
     props.$active ? `${props.$color}16` : theme.colors.bg};
   border: 1px solid
     ${(props) => (props.$active ? `${props.$color}66` : theme.colors.border)};
-  color: ${(props) =>
-    props.$active ? props.$color : theme.colors.textMuted};
+  color: ${(props) => (props.$active ? props.$color : theme.colors.textMuted)};
   border-radius: 999px;
   padding: 7px 13px;
   font-family: ${theme.font.mono};
   font-size: 0.68rem;
   font-weight: 600;
   cursor: pointer;
-  transition: transform 150ms ease-out, background 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+  transition:
+    transform 150ms ease-out,
+    background 150ms ease-out,
+    color 150ms ease-out,
+    border-color 150ms ease-out;
 
   &:hover {
     border-color: ${(props) => props.$color};
@@ -375,6 +426,12 @@ const SGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: ${theme.space[4]}px;
+  scroll-margin-top: 84px;
+
+  &:focus {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 4px;
+  }
   @media (max-width: 1199px) {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -401,7 +458,10 @@ const SCard = styled.article`
   gap: ${theme.space[3]}px;
   text-decoration: none;
   box-shadow: ${theme.shadows.card};
-  transition: transform 160ms ease-out, box-shadow 160ms ease-out, border-color 160ms ease-out;
+  transition:
+    transform 160ms ease-out,
+    box-shadow 160ms ease-out,
+    border-color 160ms ease-out;
 
   &:hover {
     transform: translateY(-3px);
@@ -416,22 +476,62 @@ const SCard = styled.article`
 `;
 
 const SCardLink = styled(Link)`
-  display: flex; flex: 1; min-width: 0; flex-direction: column; gap: ${theme.space[3]}px; text-decoration: none;
-  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 3px; border-radius: ${theme.radius.sm}; }
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: ${theme.space[3]}px;
+  text-decoration: none;
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 3px;
+    border-radius: ${theme.radius.sm};
+  }
 `;
 const SFavoriteButton = styled.button`
-  position: absolute; top: ${theme.space[3]}px; right: ${theme.space[3]}px; z-index: 1;
-  width: 34px; height: 34px; border: 1px solid ${theme.colors.border}; border-radius: 50%;
-  background: ${theme.colors.surface}; color: ${theme.colors.accent}; font-size: 1.1rem;
-  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; }
+  position: absolute;
+  top: ${theme.space[3]}px;
+  right: ${theme.space[3]}px;
+  z-index: 1;
+  width: 34px;
+  height: 34px;
+  border: 1px solid ${theme.colors.border};
+  border-radius: 50%;
+  background: ${theme.colors.surface};
+  color: ${theme.colors.accent};
+  font-size: 1.1rem;
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
 `;
-const SRecentSection = styled.section`margin: 0 0 ${theme.space[4]}px;`;
-const SRecentHeading = styled.h2`font-family: ${theme.font.display}; font-size: 1rem; margin-bottom: ${theme.space[2]}px; color: ${theme.colors.text};`;
-const SRecentList = styled.div`display: flex; gap: ${theme.space[2]}px; overflow-x: auto; padding-bottom: 4px;`;
+const SRecentSection = styled.section`
+  margin: 0 0 ${theme.space[4]}px;
+`;
+const SRecentHeading = styled.h2`
+  font-family: ${theme.font.display};
+  font-size: 1rem;
+  margin-bottom: ${theme.space[2]}px;
+  color: ${theme.colors.text};
+`;
+const SRecentList = styled.div`
+  display: flex;
+  gap: ${theme.space[2]}px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+`;
 const SRecentLink = styled(Link)`
-  flex: 0 0 auto; padding: 8px 12px; border: 1px solid ${theme.colors.border}; border-radius: 999px;
-  background: ${theme.colors.surface}; color: ${theme.colors.textMuted}; font-size: .78rem;
-  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; }
+  flex: 0 0 auto;
+  padding: 8px 12px;
+  border: 1px solid ${theme.colors.border};
+  border-radius: 999px;
+  background: ${theme.colors.surface};
+  color: ${theme.colors.textMuted};
+  font-size: 0.78rem;
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
 `;
 
 const SCardTop = styled.div`
@@ -492,7 +592,9 @@ const SPlayHint = styled.span`
   color: ${theme.colors.accent};
   opacity: 0;
   transform: translateX(-4px);
-  transition: opacity 150ms ease-out, transform 150ms ease-out;
+  transition:
+    opacity 150ms ease-out,
+    transform 150ms ease-out;
   ${SCard}:hover &, ${SCard}:focus-visible & {
     opacity: 1;
     transform: translateX(0);
