@@ -7,6 +7,7 @@ import { getStoredBest } from "../../utils/bestScore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
 import { pickRandomGame } from "./catalogRandom";
+import { filterGames } from "./catalogFilter";
 
 const CATEGORIES = [
   "All",
@@ -30,18 +31,12 @@ export default function HomePage() {
   const [category, setCategory] = useState("All");
   const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
-  const [recentlyPlayed] = useLocalStorage("gv_recent_games", []);
+  const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
   const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
 
   const filtered = useMemo(() => {
-    const matches = gamesData.filter((g) => {
-      const matchCat = category === "All" || (category === "Favorites" ? favoriteSlugs.includes(g.slug) : g.category === category);
-      const matchSearch =
-        g.title.toLowerCase().includes(search.toLowerCase()) ||
-        g.description.toLowerCase().includes(search.toLowerCase());
-      return matchCat && matchSearch;
-    });
+    const matches = filterGames(gamesData, { search, category, favoriteSlugs });
     return sortGames(matches, sortMode);
   }, [search, category, sortMode, favoriteSlugs.join("|")]);
 
@@ -127,7 +122,16 @@ export default function HomePage() {
 
       {recentGames.length > 0 && (
         <SRecentSection aria-label="Recently played games">
-          <SRecentHeading>Recently played</SRecentHeading>
+          <SRecentHeader>
+            <SRecentHeading>Recently played</SRecentHeading>
+            <SClear
+              type="button"
+              aria-label="Clear recently played games"
+              onClick={() => setRecentlyPlayed([])}
+            >
+              Clear history
+            </SClear>
+          </SRecentHeader>
           <SRecentList>{recentGames.map(game => <SRecentLink key={game.slug} to={'/game/' + game.slug}>{game.title}</SRecentLink>)}</SRecentList>
         </SRecentSection>
       )}
@@ -484,7 +488,8 @@ const SFavoriteButton = styled.button`
   &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; }
 `;
 const SRecentSection = styled.section`margin: 0 0 ${theme.space[4]}px;`;
-const SRecentHeading = styled.h2`font-family: ${theme.font.display}; font-size: 1rem; margin-bottom: ${theme.space[2]}px; color: ${theme.colors.text};`;
+const SRecentHeader = styled.div`display: flex; align-items: center; justify-content: space-between; gap: ${theme.space[2]}px; margin-bottom: ${theme.space[2]}px;`;
+const SRecentHeading = styled.h2`font-family: ${theme.font.display}; font-size: 1rem; color: ${theme.colors.text};`;
 const SRecentList = styled.div`display: flex; gap: ${theme.space[2]}px; overflow-x: auto; padding-bottom: 4px;`;
 const SRecentLink = styled(Link)`
   flex: 0 0 auto; padding: 8px 12px; border: 1px solid ${theme.colors.border}; border-radius: 999px;
