@@ -66,12 +66,12 @@ test("Sudoku awards the same final score once for keyboard, keypad, and Hint", a
       act(() => { tree = create(createElement(Sudoku)); });
       try {
         const button = (label) => tree.root.findAllByType("button").find((node) =>
-          node.children.join("") === label);
+          !node.props["aria-label"]?.startsWith("Row ") && node.children.join("") === label);
         const key = (value) => tree.root.findAllByType("div").find((node) =>
           node.props.onKeyDown).props.onKeyDown({ key: value });
         act(() => button("Easy (36 clues)").props.onClick());
         assert.deepEqual(completions, []);
-        const firstCell = tree.root.findAllByType("div").find((node) => node.props.onClick);
+        const firstCell = tree.root.findByProps({ role: "grid" }).findAllByType("button")[0];
         assert.ok(firstCell);
         act(() => firstCell.props.onClick());
         if (method === "keyboard") {
