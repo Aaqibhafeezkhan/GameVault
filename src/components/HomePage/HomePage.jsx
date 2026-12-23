@@ -6,6 +6,7 @@ import { gamesData } from "../../data/gamesData";
 import { getStoredBest } from "../../utils/bestScore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
+import { filterGames } from "./catalogFilter";
 
 const CATEGORIES = [
   "All",
@@ -33,13 +34,7 @@ export default function HomePage() {
   const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
 
   const filtered = useMemo(() => {
-    const matches = gamesData.filter((g) => {
-      const matchCat = category === "All" || (category === "Favorites" ? favoriteSlugs.includes(g.slug) : g.category === category);
-      const matchSearch =
-        g.title.toLowerCase().includes(search.toLowerCase()) ||
-        g.description.toLowerCase().includes(search.toLowerCase());
-      return matchCat && matchSearch;
-    });
+    const matches = filterGames(gamesData, { search, category, favoriteSlugs });
     return sortGames(matches, sortMode);
   }, [search, category, sortMode, favoriteSlugs.join("|")]);
 
