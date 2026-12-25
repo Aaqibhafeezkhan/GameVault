@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { chromium } from "playwright-core";
+import { createServer } from "vite";
+
+test("catalog keyboard shortcuts focus and clear search without hijacking text entry", async (t) => {
+  const server = await createServer({ base: "/", server: { host: "127.0.0.1", port: 0 } });
+  t.after(() => server.close());
+  await server.listen();
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+  t.after(() => browser.close());
+
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.goto(server.resolvedUrls.local[0]);
+
+  const search = page.getByRole("textbox", { name: "Search games" });
+  await page.keyboard.press("/");
+  assert.equal(await search.evaluate((element) => element === document.activeElement), true);
+  assert.equal(await search.getAttribute("aria-keyshortcuts"), "/");
+
+  const puzzleFilter = page.getByRole("group", { name: "Category filters" }).getByRole("button", { name: "Puzzle", exact: true });
+  await puzzleFilter.click();
+  await page.locator("#game-sort").selectOption("recently-played");
+  await search.fill("2048");
+  await page.keyboard.press("Escape");
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await search.evaluate((element) => element === document.activeElement), true);
+  assert.equal(await puzzleFilter.getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#game-sort").inputValue(), "recently-played");
+
+  await search.fill("/");
+  assert.equal(await search.inputValue(), "/", "typing a slash in the focused search field inserts text");
+
+  await search.fill("tetris");
+  const clear = page.getByRole("button", { name: "Clear search" });
+  await clear.click();
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await search.evaluate((element) => element === document.activeElement), true);
+
+  await search.fill("snake");
+  await page.getByRole("button", { name: "Clear search" }).focus();
+  await page.keyboard.press("Escape");
+  assert.equal(await search.inputValue(), "");
+  assert.equal(await search.evaluate((element) => element === document.activeElement), true);
+
+  await page.evaluate(() => {
+    const field = document.createElement("textarea");
+    field.setAttribute("aria-label", "Other editable field");
+    document.body.append(field);
+    field.focus();
+  });
+  await page.keyboard.press("/");
+  assert.equal(await page.locator('textarea[aria-label="Other editable field"]').evaluate(
+    (element) => element === document.activeElement,
+  ), true);
+});
+
+test("recently played sort respects the current category filter", async (t) => {
+  const server = await createServer({ base: "/", server: { host: "127.0.0.1", port: 0 } });
+  t.after(() => server.close());
+  await server.listen();
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+  t.after(() => browser.close());
+
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.addInitScript(() => {
+    window.localStorage.setItem("gv_recent_games", JSON.stringify([
+      { slug: "snake" },
+      { slug: "wordle" },
+      { slug: "tetris" },
+    ]));
+  });
+  await page.goto(server.resolvedUrls.local[0]);
+
+  await page.locator("#game-sort").selectOption("recently-played");
+  let cards = page.getByRole("link", { name: /^Play / });
+  assert.deepEqual(
+    await cards.evaluateAll((items) => items.slice(0, 3).map((item) => item.getAttribute("aria-label"))),
+    ["Play Snake", "Play Wordle Clone", "Play Tetris"],
+  );
+
+  await page.getByRole("group", { name: "Category filters" }).getByRole("button", { name: "Arcade", exact: true }).click();
+  cards = page.getByRole("link", { name: /^Play / });
+  assert.deepEqual(
+    await cards.evaluateAll((items) => items.slice(0, 2).map((item) => item.getAttribute("aria-label"))),
+    ["Play Snake", "Play Tetris"],
+  );
+});
