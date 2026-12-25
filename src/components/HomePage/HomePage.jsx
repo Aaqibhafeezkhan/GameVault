@@ -50,7 +50,7 @@ export default function HomePage() {
   };
 
   return (
-    <SPage>
+    <SPage id="main-content" tabIndex={-1}>
       <SIntro>
         <SIntroCopy>
           <SEyebrow>YOUR ARCADE, YOUR WAY</SEyebrow>

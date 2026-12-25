@@ -308,7 +308,7 @@ export default function GameShell({ title, children, instructions }) {
 
   return (
     <GameShellContext.Provider value={ctx}>
-      <SShell>
+      <SShell id="main-content" tabIndex={-1}>
         <SBackground aria-hidden={modalOpen}>
           <STopBar>
             <SGameTitle>{title}</SGameTitle>
@@ -478,7 +478,7 @@ const SInstructionDetails = styled.details`
   small { display: block; margin-top: 6px; opacity: .8; }
 `;
 
-const SShell = styled.div`
+const SShell = styled.main`
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 64px);
