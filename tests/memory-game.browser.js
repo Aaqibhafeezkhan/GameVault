@@ -35,6 +35,9 @@ test("Memory Game keeps keyboard focus on a card when its match resolves", async
 
   // Flip the first card of the pair with Enter.
   const card1 = page.getByRole("button", { name: "Card 1, face down", exact: true });
+  await card1.waitFor();
+  const card1Box = await card1.boundingBox();
+  assert.ok(card1Box && card1Box.width > 0 && card1Box.height > 0, "Card 1 has usable bounds");
   await card1.focus();
   assert.equal(await activeLabel(), "Card 1, face down");
   await page.keyboard.press("Enter");
