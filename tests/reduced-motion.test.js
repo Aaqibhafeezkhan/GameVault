@@ -42,3 +42,13 @@ test("every shared style that moves an element has a reduced-motion override", a
     assert.equal(stilled.length, expected, `${name} reduced-motion overrides`);
   }
 });
+
+
+test("reduced motion removes animation and transition delays", async () => {
+  const url = new URL("../src/styles/GlobalStyle.js", import.meta.url);
+  const source = await readFile(url, "utf8");
+  const block = source.match(/@media \\(prefers-reduced-motion: reduce\\) \\{([\\s\\S]*?)\\n  \\}/)?.[1];
+  assert.ok(block, "the global reduced-motion rule exists");
+  assert.match(block, /animation-delay: 0ms !important;/);
+  assert.match(block, /transition-delay: 0ms !important;/);
+});
