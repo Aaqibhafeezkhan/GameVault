@@ -425,6 +425,9 @@ const SFilterBtn = styled.button`
     border-color: ${(props) => props.$color};
     color: ${(props) => props.$color};
     transform: translateY(-1px);
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
   }
 
   &:focus-visible {
@@ -525,6 +528,9 @@ const SSurprise = styled.button`
   &:hover:not(:disabled) {
     border-color: ${theme.colors.accent};
     transform: translateY(-1px);
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
   }
 
   &:focus-visible {
@@ -577,6 +583,9 @@ const SCard = styled.article`
 
   &:hover {
     transform: translateY(-3px);
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
     box-shadow: ${theme.shadows.cardHover};
     border-color: ${(props) => `${props.$color}55`};
   }
@@ -666,6 +675,9 @@ const SPlayHint = styled.span`
   opacity: 0;
   transform: translateX(-4px);
   transition: opacity 150ms ease-out, transform 150ms ease-out;
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+  }
   ${SCard}:hover &, ${SCard}:focus-visible & {
     opacity: 1;
     transform: translateX(0);

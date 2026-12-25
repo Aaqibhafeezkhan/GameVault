@@ -126,6 +126,23 @@ The `GameRoute` function in `src/App.jsx` wraps each game component inside `Game
 
 You do not need to add another `GameShell` inside your game component. Focus on implementing the game itself.
 
+### Reduced motion
+
+Players can ask their system to reduce motion (`prefers-reduced-motion: reduce`). The shared code already handles this:
+
+- `src/styles/GlobalStyle.js` shortens every CSS animation and transition to almost zero, including those inside games, and turns off smooth scrolling.
+- The catalog and `GameShell` keep color, border, and focus changes but do not move controls or cards on hover.
+
+For scrolling started from JavaScript, use `getScrollBehavior()` from `src/utils/motion.js`. If a hover style moves an element, set `transform: none` for it inside a `prefers-reduced-motion: reduce` media query.
+
+Some game motion is essential and stays on because the game cannot be played or understood without it:
+
+- Movement drawn by a game loop, such as Snake, Pong, and Breakout.
+- Timed cues that carry information, such as the lit buttons in Simon Says, the digits in Number Memory, and the moles in Whack-a-Mole. Only their CSS easing is shortened; their timing does not change.
+- The wheel in Wheel of Fortune, which turns to the segment that decides the spin.
+
+Do not put information only in a CSS animation, because it will not be visible with reduced motion.
+
 ## 6. How Game Routes Work
 
 GameVault uses `HashRouter` and generates game routes from the `gamesData` array in `src/App.jsx`.
