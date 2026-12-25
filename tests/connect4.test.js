@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
+import styled from "styled-components";
 import { act, create } from "react-test-renderer";
 import { MemoryRouter } from "react-router-dom";
 import { createServer } from "vite";
@@ -20,6 +21,8 @@ const WIN_MOVES = [
 function hasRole(role) {
   return (node) => typeof node.type === "string" && node.props.role === role;
 }
+
+const RoleBearingStatus = styled.div`color: inherit;`;
 
 function installBrowserGlobals(t) {
   const names = ["window", "document", "HTMLElement", "HTMLAnchorElement"];
@@ -213,4 +216,19 @@ test("Connect Four announces turns and results through the real GameShell", asyn
     assert.equal(filled(), 6);
     assert.equal(status(), "P1's turn");
   });
+});
+
+
+test("hasRole counts the rendered host for a styled status component once", (t) => {
+  let tree;
+  act(() => {
+    tree = create(createElement(RoleBearingStatus, { role: "status", "aria-atomic": "true" }));
+  });
+  t.after(() => act(() => tree.unmount()));
+
+  const propMatches = tree.root.findAll((node) => node.props.role === "status");
+  const hostMatches = tree.root.findAll(hasRole("status"));
+  assert.equal(propMatches.length, 2, "the styled wrapper and rendered host both carry the role");
+  assert.equal(hostMatches.length, 1, "the matcher counts only the rendered host element");
+  assert.equal(hostMatches[0].type, "div");
 });
