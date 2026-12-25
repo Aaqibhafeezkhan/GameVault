@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { recordCompletedRun } from "../src/utils/gameHistory.js";
+import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../src/utils/gameHistory.js";
 
 function createStorage() {
   const entries = new Map();
@@ -41,4 +41,22 @@ test("malformed or unavailable history does not prevent a completed run", () => 
     getItem: storage.getItem,
     setItem() { throw new Error("quota exceeded"); },
   }).map(({ score }) => score), [9, 7, 5]);
+});
+
+test("recent runs are read newest first, valid only and capped at ten", () => {
+  const storage = createStorage();
+  assert.deepEqual(getRecentRuns("Maze", storage), []);
+  storage.setItem("gv_history_Maze", "{broken");
+  assert.deepEqual(getRecentRuns("Maze", storage), []);
+  const runs = Array.from({ length: 11 }, (_, index) => ({ score: index, completedAt: index + 1 }));
+  storage.setItem("gv_history_Maze", JSON.stringify([null, { score: "9", completedAt: 50 }, ...runs]));
+  assert.deepEqual(getRecentRuns("Maze", storage).map(({ score }) => score), [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.equal(getRecentRuns("Maze", { getItem() { throw new Error("storage blocked"); } }), null);
+});
+
+test("clearing removes one game's history and reports blocked storage", () => {
+  const removed = [];
+  assert.equal(clearRecentRuns("Maze", { removeItem: (key) => removed.push(key) }), true);
+  assert.deepEqual(removed, ["gv_history_Maze"]);
+  assert.equal(clearRecentRuns("Maze", { removeItem() { throw new Error("storage blocked"); } }), false);
 });
