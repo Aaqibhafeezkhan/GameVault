@@ -81,3 +81,42 @@ test("Memory Game keeps keyboard focus on a card when its match resolves", async
   assert.deepEqual(pageErrors, []);
   assert.deepEqual(consoleErrors, []);
 });
+
+
+test("Memory Game keeps its grid usable without horizontal overflow at mobile and desktop widths", async (t) => {
+  const server = await createServer({ base: "/", server: { host: "127.0.0.1", port: 0 } });
+  t.after(() => server.close());
+  await server.listen();
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+  t.after(() => browser.close());
+
+  const page = await browser.newPage({ viewport: { width: 375, height: 900 } });
+  t.after(() => page.close());
+  await page.addInitScript(() => { Math.random = () => 0.5; });
+  await page.goto(server.resolvedUrls.local[0] + "#/game/memory-game");
+  await page.getByRole("button", { name: /^Easy/ }).click();
+
+  const firstCard = page.getByRole("button", { name: "Card 1, face down", exact: true });
+  const grid = firstCard.locator("xpath=..");
+  for (const width of [320, 375, 1280]) {
+    await page.setViewportSize({ width, height: 900 });
+    const gridBox = await grid.boundingBox();
+    const cardBox = await firstCard.boundingBox();
+    assert.ok(gridBox && gridBox.width > 0 && gridBox.height > 0, `grid has visible bounds at ${width}px`);
+    assert.ok(cardBox && cardBox.width > 0 && cardBox.height > 0, `card has visible bounds at ${width}px`);
+    assert.ok(gridBox.x >= 0 && gridBox.x + gridBox.width <= width, `grid stays inside ${width}px viewport`);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true,
+      `page has no horizontal overflow at ${width}px`);
+
+    await firstCard.click();
+    await page.getByRole("button", { name: /^Card 1, face up, symbol / }).waitFor();
+    const secondCard = page.getByRole("button", { name: "Card 2, face down", exact: true });
+    await secondCard.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("button", { name: /^Card 2, matched, symbol / }).waitFor();
+
+    if (width !== 1280) {
+      await page.getByRole("button", { name: "Restart", exact: true }).click();
+    }
+  }
+});
