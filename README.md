@@ -12,6 +12,7 @@ GameVault brings its game logic and interfaces together in one React application
 - **Self-contained game components** built with JavaScript and React.
 - **Shared arcade interface** for navigation, pause controls, and score history.
 - **Browser-based play** without requiring a separate game engine.
+- **Reduced-motion support** in the shared catalog and game shell: with `prefers-reduced-motion: reduce`, non-essential transitions, hover lifts, and smooth scrolling are disabled or shortened while focus and state feedback remain. Animation that is part of gameplay itself (for example moving pieces or timers) stays functional.
 
 ## Tech stack
 

@@ -1,11 +1,13 @@
-import { useState, useMemo } from "react";
-import { Link } from "react-router-dom";
+import { useState, useMemo, useEffect, useRef } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { gamesData } from "../../data/gamesData";
 import { getStoredBest } from "../../utils/bestScore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
+import { pickRandomGame } from "./catalogRandom";
+import { filterGames } from "./catalogFilter";
 
 const CATEGORIES = [
   "All",
@@ -24,29 +26,78 @@ const DIFFICULTY_COLORS = {
 };
 
 export default function HomePage() {
+  const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const searchInputRef = useRef(null);
   const [category, setCategory] = useState("All");
   const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
-  const [recentlyPlayed] = useLocalStorage("gv_recent_games", []);
+  const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
   const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
+  const recentSlugs = recentGames.map(game => game.slug);
+  const recentSlugKey = recentSlugs.join("|");
 
   const filtered = useMemo(() => {
-    const matches = gamesData.filter((g) => {
-      const matchCat = category === "All" || (category === "Favorites" ? favoriteSlugs.includes(g.slug) : g.category === category);
-      const matchSearch =
-        g.title.toLowerCase().includes(search.toLowerCase()) ||
-        g.description.toLowerCase().includes(search.toLowerCase());
-      return matchCat && matchSearch;
-    });
-    return sortGames(matches, sortMode);
-  }, [search, category, sortMode, favoriteSlugs.join("|")]);
+    const matches = filterGames(gamesData, { search, category, favoriteSlugs });
+    return sortGames(matches, sortMode, recentSlugs);
+  }, [search, category, sortMode, favoriteSlugs.join("|"), recentSlugKey]);
+
+  useEffect(() => {
+    const handleCatalogShortcut = (event) => {
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.isComposing
+      ) {
+        return;
+      }
+
+      const target = event.target;
+      const tagName = target?.tagName?.toUpperCase();
+      const isEditing =
+        target?.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(tagName);
+
+      if (event.key === "/" && !isEditing) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if (
+        event.key === "Escape" &&
+        searchInputRef.current?.parentElement?.contains(document.activeElement) &&
+        search
+      ) {
+        event.preventDefault();
+        setSearch("");
+        searchInputRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleCatalogShortcut);
+    return () => window.removeEventListener("keydown", handleCatalogShortcut);
+  }, [search]);
+
+  const clearSearch = () => {
+    setSearch("");
+    searchInputRef.current?.focus();
+  };
 
   const resetFilters = () => { setSearch(""); setCategory("All"); setSortMode(SORT_MODES.DEFAULT); };
 
+  // Picks only from the current filtered results, so search/category/sort
+  // are respected; does nothing when there are no results.
+  const surpriseMe = () => {
+    const game = pickRandomGame(filtered);
+    if (game) navigate("/game/" + game.slug);
+  };
+
   return (
-    <SPage>
+    <SPage id="main-content" tabIndex={-1}>
       <SIntro>
         <SIntroCopy>
           <SEyebrow>YOUR ARCADE, YOUR WAY</SEyebrow>
@@ -63,13 +114,22 @@ export default function HomePage() {
         <SSearchWrap>
           <SSearchIcon aria-hidden="true">⌕</SSearchIcon>
           <SSearch
+            ref={searchInputRef}
             id="game-search"
             type="text"
             placeholder="Search games..."
             aria-label="Search games"
+            aria-keyshortcuts="/"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {search ? (
+            <SSearchClear type="button" aria-label="Clear search" onClick={clearSearch}>
+              <span aria-hidden="true">×</span>
+            </SSearchClear>
+          ) : (
+            <SSearchHint aria-hidden="true">Press <kbd>/</kbd></SSearchHint>
+          )}
         </SSearchWrap>
         <SFilterRow role="group" aria-label="Category filters">
           {CATEGORIES.map((cat) => (
@@ -95,6 +155,7 @@ export default function HomePage() {
             <option value={SORT_MODES.DEFAULT}>Default order</option>
             <option value={SORT_MODES.TITLE}>Title (A–Z)</option>
             <option value={SORT_MODES.DIFFICULTY}>Difficulty (Easy to Hard)</option>
+            <option value={SORT_MODES.RECENTLY_PLAYED}>Recently played</option>
           </SSortSelect>
         </SSortRow>
       </SControls>
@@ -103,12 +164,31 @@ export default function HomePage() {
         <SResultCount role="status" aria-live="polite" aria-atomic="true">
           {filtered.length} game{filtered.length !== 1 ? "s" : ""}
         </SResultCount>
-        {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
+        <SResultsActions>
+          <SSurprise
+            type="button"
+            onClick={surpriseMe}
+            disabled={filtered.length === 0}
+            aria-label="Surprise me: open a random game from the current results"
+          >
+            🎲 Surprise me
+          </SSurprise>
+          {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
+        </SResultsActions>
       </SResultsBar>
 
       {recentGames.length > 0 && (
         <SRecentSection aria-label="Recently played games">
-          <SRecentHeading>Recently played</SRecentHeading>
+          <SRecentHeader>
+            <SRecentHeading>Recently played</SRecentHeading>
+            <SClear
+              type="button"
+              aria-label="Clear recently played games"
+              onClick={() => setRecentlyPlayed([])}
+            >
+              Clear history
+            </SClear>
+          </SRecentHeader>
           <SRecentList>{recentGames.map(game => <SRecentLink key={game.slug} to={'/game/' + game.slug}>{game.title}</SRecentLink>)}</SRecentList>
         </SRecentSection>
       )}
@@ -251,6 +331,8 @@ const SSearchIcon = styled.span`
 
 const SSearch = styled.input`
   width: 100%;
+  min-width: 0;
+  flex: 1;
   background: transparent;
   border: 0;
   color: ${theme.colors.text};
@@ -264,6 +346,57 @@ const SSearch = styled.input`
 
   &:focus-visible {
     outline: none;
+  }
+`;
+
+const SSearchClear = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: ${theme.colors.textMuted};
+  font-size: 1.35rem;
+  line-height: 1;
+
+  &:hover {
+    background: ${theme.colors.surfaceAlt};
+    color: ${theme.colors.text};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 420px), (pointer: coarse) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+`;
+
+const SSearchHint = styled.span`
+  flex: 0 0 auto;
+  color: ${theme.colors.textMuted};
+  font-family: ${theme.font.mono};
+  font-size: 0.65rem;
+  white-space: nowrap;
+
+  kbd {
+    display: inline-block;
+    min-width: 20px;
+    padding: 3px 5px;
+    text-align: center;
+    border: 1px solid ${theme.colors.border};
+    border-radius: 4px;
+    background: ${theme.colors.surface};
+    font: inherit;
+  }
+
+  @media (max-width: 599px) {
+    display: none;
   }
 `;
 
@@ -292,6 +425,10 @@ const SFilterBtn = styled.button`
     border-color: ${(props) => props.$color};
     color: ${(props) => props.$color};
     transform: translateY(-1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:hover { transform: none; }
   }
 
   &:focus-visible {
@@ -371,6 +508,49 @@ const SClear = styled.button`
   }
 `;
 
+const SResultsActions = styled.div`
+  display: flex;
+  align-items: center;
+  gap: ${theme.space[3]}px;
+`;
+
+const SSurprise = styled.button`
+  background: ${theme.colors.bg};
+  border: 1px solid ${theme.colors.accent}66;
+  color: ${theme.colors.accent};
+  border-radius: 999px;
+  padding: 7px 13px;
+  font-family: ${theme.font.mono};
+  font-size: 0.68rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 150ms ease-out, background 150ms ease-out, color 150ms ease-out, border-color 150ms ease-out;
+
+  &:hover:not(:disabled) {
+    border-color: ${theme.colors.accent};
+    transform: translateY(-1px);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:hover { transform: none; }
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  @media (max-width: 420px), (pointer: coarse) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+`;
+
 const SGrid = styled.div`
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -409,6 +589,10 @@ const SCard = styled.article`
     border-color: ${(props) => `${props.$color}55`};
   }
 
+  @media (prefers-reduced-motion: reduce) {
+    &:hover { transform: none; }
+  }
+
   &:focus-visible {
     outline: 2px solid ${(props) => props.$color};
     outline-offset: 2px;
@@ -426,7 +610,8 @@ const SFavoriteButton = styled.button`
   &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; }
 `;
 const SRecentSection = styled.section`margin: 0 0 ${theme.space[4]}px;`;
-const SRecentHeading = styled.h2`font-family: ${theme.font.display}; font-size: 1rem; margin-bottom: ${theme.space[2]}px; color: ${theme.colors.text};`;
+const SRecentHeader = styled.div`display: flex; align-items: center; justify-content: space-between; gap: ${theme.space[2]}px; margin-bottom: ${theme.space[2]}px;`;
+const SRecentHeading = styled.h2`font-family: ${theme.font.display}; font-size: 1rem; color: ${theme.colors.text};`;
 const SRecentList = styled.div`display: flex; gap: ${theme.space[2]}px; overflow-x: auto; padding-bottom: 4px;`;
 const SRecentLink = styled(Link)`
   flex: 0 0 auto; padding: 8px 12px; border: 1px solid ${theme.colors.border}; border-radius: 999px;
@@ -496,6 +681,10 @@ const SPlayHint = styled.span`
   ${SCard}:hover &, ${SCard}:focus-visible & {
     opacity: 1;
     transform: translateX(0);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transform: none;
+    ${SCard}:hover &, ${SCard}:focus-visible & { transform: none; }
   }
   span {
     margin-left: 2px;
