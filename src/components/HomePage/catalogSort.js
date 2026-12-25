@@ -3,6 +3,7 @@ export const SORT_MODES = {
   TITLE: "title",
   DIFFICULTY: "difficulty",
   RECENTLY_PLAYED: "recently-played",
+  RECENTLY_ADDED: "recently-added",
 };
 
 const DIFFICULTY_ORDER = {
@@ -31,6 +32,13 @@ export function sortGames(games, sortMode, recentSlugs = []) {
       const rankB = DIFFICULTY_ORDER[b.difficulty] ?? Number.MAX_SAFE_INTEGER;
       return rankA - rankB || compareTitles(a, b);
     });
+  }
+  if (sortMode === SORT_MODES.RECENTLY_ADDED) {
+    const added = ({ addedAt }) => {
+      const time = typeof addedAt === "string" ? Date.parse(addedAt) : NaN;
+      return Number.isFinite(time) ? time : -Infinity;
+    };
+    return [...games].sort((a, b) => added(b) - added(a) || compareTitles(a, b));
   }
   if (sortMode === SORT_MODES.RECENTLY_PLAYED) {
     const recentRank = new Map();

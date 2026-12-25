@@ -106,3 +106,18 @@ test("HomePage exposes a labeled sort control defaulting to the current order", 
   assert.match(source, /return sortGames\(matches, sortMode, recentSlugs\);/);
   assert.match(source, /setSortMode\(SORT_MODES\.DEFAULT\)/);
 });
+
+test("recently added sorts newest first, breaking ties by title and putting unknown dates last", () => {
+  const entries = [
+    games[0],
+    { ...games[1], addedAt: "2025-12-31" },
+    { ...games[2], addedAt: "2026-01-01" },
+    { ...games[3], addedAt: "2026-01-01" },
+    { ...games[4], addedAt: "unknown" },
+  ];
+  const original = [...entries];
+  assert.deepEqual(sortGames(entries, SORT_MODES.RECENTLY_ADDED),
+    [entries[3], entries[2], entries[1], entries[4], entries[0]]);
+  assert.deepEqual(entries, original);
+  assert.deepEqual(sortGames([], SORT_MODES.RECENTLY_ADDED), []);
+});
