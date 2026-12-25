@@ -4,7 +4,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore } from "../../utils/bestScore";
-import { recordCompletedRun } from "../../utils/gameHistory";
+import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
 
 const GameShellContext = createContext(null);
 
@@ -51,6 +51,10 @@ export default function GameShell({ title, children, instructions }) {
   const [statusAnnouncement, setStatusAnnouncement] = useState("");
   const [recentRuns, setRecentRuns] = useState([]);
   const recordedRunRef = useRef(false);
+  // null while the recent-runs view is closed.
+  const [historyView, setHistoryView] = useState(null);
+  const historyOpen = historyView !== null;
+  const confirmingClear = Boolean(historyView?.confirming);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
@@ -69,7 +73,7 @@ export default function GameShell({ title, children, instructions }) {
   const currentPathRef = useRef(currentPath);
   currentPathRef.current = currentPath;
   const [best, setBest] = useState(() => getStoredBest(title));
-  const modalOpen = paused || gameOver || confirmExitOpen;
+  const modalOpen = paused || gameOver || confirmExitOpen || historyOpen;
   const modalRef = useRef(null);
   const pauseButtonRef = useRef(null);
   const returnFocusRef = useRef(null);
@@ -91,7 +95,10 @@ export default function GameShell({ title, children, instructions }) {
   const handleSetGameOver = useCallback((val) => {
     const nextGameOver = typeof val === "function" ? val(gameOver) : val;
     setGameOver(nextGameOver);
-    if (nextGameOver) setPaused(true);
+    if (nextGameOver) {
+      setPaused(true);
+      setHistoryView(null);
+    }
     else setStatusAnnouncement("");
   }, [gameOver]);
 
@@ -103,7 +110,20 @@ export default function GameShell({ title, children, instructions }) {
     setGameOver(false);
     setStatusAnnouncement("");
     setPaused(false);
+    setHistoryView(null);
   }, []);
+
+  const openHistory = () => setHistoryView({ runs: getRecentRuns(title), confirming: false, error: "" });
+
+  const clearHistory = () => {
+    const cleared = clearRecentRuns(title);
+    if (cleared) setRecentRuns([]);
+    setHistoryView((view) => ({
+      runs: cleared ? [] : view.runs,
+      confirming: false,
+      error: cleared ? "" : "Run history could not be cleared.",
+    }));
+  };
 
   useEffect(() => {
     if (!gameOver) {
@@ -117,7 +137,7 @@ export default function GameShell({ title, children, instructions }) {
 
   useEffect(() => {
     const handlePauseShortcut = event => {
-      if (event.key.toLowerCase() !== "p" || gameOver) return;
+      if (event.key.toLowerCase() !== "p" || gameOver || historyOpen) return;
       const target = event.target;
       const tagName = target?.tagName?.toUpperCase();
       if (target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT", "BUTTON"].includes(tagName)) return;
@@ -126,7 +146,7 @@ export default function GameShell({ title, children, instructions }) {
     };
     window.addEventListener("keydown", handlePauseShortcut);
     return () => window.removeEventListener("keydown", handlePauseShortcut);
-  }, [gameOver]);
+  }, [gameOver, historyOpen]);
 
   useEffect(() => {
     if (!pauseOnFocusLoss) return undefined;
@@ -249,6 +269,11 @@ export default function GameShell({ title, children, instructions }) {
         setConfirmExitOpen(false);
         return;
       }
+      if (event.key === "Escape" && historyOpen) {
+        event.preventDefault();
+        setHistoryView((view) => view?.confirming ? { ...view, confirming: false } : null);
+        return;
+      }
       if (event.key !== "Tab" || !modalRef.current) return;
 
       const items = Array.from(
@@ -279,7 +304,7 @@ export default function GameShell({ title, children, instructions }) {
       const target = returnFocusRef.current;
       if (typeof HTMLElement !== "undefined" && target instanceof HTMLElement && target.isConnected) target.focus();
     };
-  }, [modalOpen, confirmExitOpen]);
+  }, [modalOpen, confirmExitOpen, historyOpen, confirmingClear]);
 
   const confirmExit = useCallback(() => {
     const destination = pendingNavigationRef.current;
@@ -300,7 +325,8 @@ export default function GameShell({ title, children, instructions }) {
     gameOver,
     setGameOver: handleSetGameOver,
     setStatusAnnouncement,
-    paused,
+    // Games stop while the recent-runs view is open, without losing the pause choice.
+    paused: paused || historyOpen,
     modalOpen,
     setPaused,
     soundEnabled: Boolean(soundEnabled),
@@ -351,6 +377,16 @@ export default function GameShell({ title, children, instructions }) {
                 disabled={gameOver}
               >
                 {paused && !gameOver ? "▶" : "⏸"}
+              </SIconBtn>
+              <SIconBtn
+                type="button"
+                title="Recent runs"
+                aria-label="Recent runs"
+                aria-haspopup="dialog"
+                onClick={openHistory}
+                disabled={gameOver}
+              >
+                <span aria-hidden="true">🕘</span>
               </SIconBtn>
               <SIconBtn
                 type="button"
@@ -408,16 +444,7 @@ export default function GameShell({ title, children, instructions }) {
                   {recentRuns.length > 0 && (
                     <SRunHistory aria-labelledby="game-shell-recent-runs">
                       <h3 id="game-shell-recent-runs">Recent runs</h3>
-                      <SRunList aria-label="Recent scores" tabIndex={recentRuns.length > 3 ? 0 : undefined}>
-                        {recentRuns.map(({ score, completedAt }, index) => (
-                          <li key={`${completedAt}-${index}`}>
-                            <strong>{score}</strong>
-                            <time dateTime={new Date(completedAt).toISOString()}>
-                              {RUN_DATE_FORMAT.format(completedAt)}
-                            </time>
-                          </li>
-                        ))}
-                      </SRunList>
+                      <RunList runs={recentRuns} />
                     </SRunHistory>
                   )}
                   <SModalActions>
@@ -446,6 +473,43 @@ export default function GameShell({ title, children, instructions }) {
                     </SModalBtn>
                   </SModalActions>
                 </>
+              ) : confirmingClear ? (
+                <>
+                  <SPausedTitle id="game-shell-dialog-title">Clear run history?</SPausedTitle>
+                  <SPausedText>This removes the saved runs for {title}. Your best score is kept.</SPausedText>
+                  <SModalActions>
+                    <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: false }))}>
+                      Keep history
+                    </SModalBtn>
+                    <SModalBtn type="button" onClick={clearHistory}>
+                      Yes, clear it
+                    </SModalBtn>
+                  </SModalActions>
+                </>
+              ) : historyOpen ? (
+                <>
+                  <SPausedTitle id="game-shell-dialog-title">Recent runs</SPausedTitle>
+                  <SRunHistory>
+                    {historyView.runs === null ? (
+                      <SPausedText role="alert">Run history is unavailable in this browser.</SPausedText>
+                    ) : historyView.runs.length === 0 ? (
+                      <SPausedText role="status">No completed runs yet.</SPausedText>
+                    ) : (
+                      <RunList runs={historyView.runs} />
+                    )}
+                  </SRunHistory>
+                  {historyView.error && <SPausedText role="alert">{historyView.error}</SPausedText>}
+                  <SModalActions>
+                    <SModalBtn type="button" onClick={() => setHistoryView(null)}>
+                      Close
+                    </SModalBtn>
+                    {historyView.runs?.length > 0 && (
+                      <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: true, error: "" }))}>
+                        Clear history
+                      </SModalBtn>
+                    )}
+                  </SModalActions>
+                </>
               ) : (
                 <>
                   <SPausedTitle id="game-shell-dialog-title">Paused</SPausedTitle>
@@ -464,6 +528,21 @@ export default function GameShell({ title, children, instructions }) {
         )}
       </SShell>
     </GameShellContext.Provider>
+  );
+}
+
+function RunList({ runs }) {
+  return (
+    <SRunList aria-label="Recent scores" tabIndex={runs.length > 3 ? 0 : undefined}>
+      {runs.map(({ score, completedAt }, index) => (
+        <li key={`${completedAt}-${index}`}>
+          <strong>{score}</strong>
+          <time dateTime={new Date(completedAt).toISOString()}>
+            {RUN_DATE_FORMAT.format(completedAt)}
+          </time>
+        </li>
+      ))}
+    </SRunList>
   );
 }
 
