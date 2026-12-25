@@ -641,6 +641,9 @@ const SIconBtn = styled.button`
     border-color: ${theme.colors.accent};
     color: ${theme.colors.accent};
     background: ${theme.colors.surface};
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
   }
 
   &:focus-visible {
@@ -838,6 +841,9 @@ const SModalBtn = styled.button`
     transform: translateY(-1px);
     background: ${(props) =>
       props.$secondary ? theme.colors.surfaceAlt : "#5749c2"};
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
   }
 
   &:focus-visible {

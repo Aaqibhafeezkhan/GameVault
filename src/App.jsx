@@ -9,6 +9,7 @@ import GameShell from "./components/GameShell/GameShell";
 import GameErrorBoundary from "./components/GameShell/GameErrorBoundary";
 import { gamesData } from "./data/gamesData";
 import { useLocalStorage } from "./hooks/useLocalStorage";
+import { getScrollBehavior } from "./utils/motion";
 
 export const ThemeModeContext = createContext(null);
 
@@ -152,12 +153,8 @@ function handleSkipToMain(event) {
   const target = document.getElementById("main-content");
   if (!target) return;
 
-  const reducedMotion =
-    typeof window !== "undefined" &&
-    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
-
   target.scrollIntoView({
-    behavior: reducedMotion ? "auto" : "smooth",
+    behavior: getScrollBehavior(),
     block: "start",
   });
   target.focus({ preventScroll: true });
