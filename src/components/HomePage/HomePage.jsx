@@ -156,6 +156,7 @@ export default function HomePage() {
             <option value={SORT_MODES.TITLE}>Title (A–Z)</option>
             <option value={SORT_MODES.DIFFICULTY}>Difficulty (Easy to Hard)</option>
             <option value={SORT_MODES.RECENTLY_PLAYED}>Recently played</option>
+            <option value={SORT_MODES.RECENTLY_ADDED}>Recently added</option>
           </SSortSelect>
         </SSortRow>
       </SControls>

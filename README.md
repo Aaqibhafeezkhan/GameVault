@@ -4,6 +4,8 @@ A browser arcade featuring classic arcade, strategy, puzzle, and word games, bui
 
 ## Overview
 
+Choose **Recently added** to put newer catalog entries first. Games added on the same date sort by title. Entries without a valid date come last. The default catalog order stays unchanged.
+
 GameVault brings its game logic and interfaces together in one React application. Games are loaded through React's lazy-loading support, and high scores or saved state use browser local storage where supported.
 
 ## Features

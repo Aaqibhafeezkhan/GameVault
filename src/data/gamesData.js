@@ -1,6 +1,7 @@
 export const gamesData = [
   {
     slug: "tic-tac-toe",
+    addedAt: "2026-09-04",
     title: "Tic-Tac-Toe",
     category: "Strategy",
     difficulty: "Easy",
@@ -9,6 +10,7 @@ export const gamesData = [
   },
   {
     slug: "rock-paper-scissors",
+    addedAt: "2026-09-04",
     title: "Rock Paper Scissors",
     category: "Reflex",
     difficulty: "Easy",
@@ -16,6 +18,7 @@ export const gamesData = [
   },
   {
     slug: "snake",
+    addedAt: "2026-09-04",
     title: "Snake",
     category: "Arcade",
     difficulty: "Medium",
@@ -24,6 +27,7 @@ export const gamesData = [
   },
   {
     slug: "memory-game",
+    addedAt: "2026-09-04",
     title: "Memory Game",
     category: "Puzzle",
     difficulty: "Medium",
@@ -32,6 +36,7 @@ export const gamesData = [
   },
   {
     slug: "whack-a-mole",
+    addedAt: "2026-09-04",
     title: "Whack-a-Mole",
     category: "Reflex",
     difficulty: "Easy",
@@ -39,6 +44,7 @@ export const gamesData = [
   },
   {
     slug: "pong",
+    addedAt: "2026-09-04",
     title: "Pong",
     category: "Arcade",
     difficulty: "Easy",
@@ -46,6 +52,7 @@ export const gamesData = [
   },
   {
     slug: "flappy-bird",
+    addedAt: "2026-09-04",
     title: "Flappy Bird",
     category: "Arcade",
     difficulty: "Hard",
@@ -53,6 +60,7 @@ export const gamesData = [
   },
   {
     slug: "2048",
+    addedAt: "2026-09-04",
     title: "2048",
     category: "Puzzle",
     difficulty: "Medium",
@@ -61,6 +69,7 @@ export const gamesData = [
   },
   {
     slug: "breakout",
+    addedAt: "2026-09-04",
     title: "Breakout",
     category: "Arcade",
     difficulty: "Medium",
@@ -68,6 +77,7 @@ export const gamesData = [
   },
   {
     slug: "simon-says",
+    addedAt: "2026-09-04",
     title: "Simon Says",
     category: "Reflex",
     difficulty: "Medium",
@@ -75,6 +85,7 @@ export const gamesData = [
   },
   {
     slug: "hangman",
+    addedAt: "2026-09-04",
     title: "Hangman",
     category: "Word",
     difficulty: "Medium",
@@ -82,6 +93,7 @@ export const gamesData = [
   },
   {
     slug: "quiz-game",
+    addedAt: "2026-09-04",
     title: "Quiz Game",
     category: "Word",
     difficulty: "Medium",
@@ -89,6 +101,7 @@ export const gamesData = [
   },
   {
     slug: "platform-jumper",
+    addedAt: "2026-09-04",
     title: "Platform Jumper",
     category: "Arcade",
     difficulty: "Medium",
@@ -97,6 +110,7 @@ export const gamesData = [
   },
   {
     slug: "catch-falling",
+    addedAt: "2026-09-04",
     title: "Catch Falling Objects",
     category: "Arcade",
     difficulty: "Easy",
@@ -105,6 +119,7 @@ export const gamesData = [
   },
   {
     slug: "maze-game",
+    addedAt: "2026-09-04",
     title: "Maze Game",
     category: "Puzzle",
     difficulty: "Hard",
@@ -112,6 +127,7 @@ export const gamesData = [
   },
   {
     slug: "space-invaders",
+    addedAt: "2026-09-04",
     title: "Space Invaders",
     category: "Arcade",
     difficulty: "Medium",
@@ -120,6 +136,7 @@ export const gamesData = [
   },
   {
     slug: "tetris",
+    addedAt: "2026-09-04",
     title: "Tetris",
     category: "Arcade",
     difficulty: "Medium",
@@ -127,6 +144,7 @@ export const gamesData = [
   },
   {
     slug: "guess-number",
+    addedAt: "2026-09-04",
     title: "Guess the Number",
     category: "Puzzle",
     difficulty: "Easy",
@@ -134,6 +152,7 @@ export const gamesData = [
   },
   {
     slug: "balloon-pop",
+    addedAt: "2026-09-04",
     title: "Balloon Pop",
     category: "Arcade",
     difficulty: "Easy",
@@ -141,6 +160,7 @@ export const gamesData = [
   },
   {
     slug: "color-match",
+    addedAt: "2026-09-04",
     title: "Color Matching",
     category: "Reflex",
     difficulty: "Medium",
@@ -148,6 +168,7 @@ export const gamesData = [
   },
   {
     slug: "sliding-puzzle",
+    addedAt: "2026-09-04",
     title: "Sliding Puzzle",
     category: "Puzzle",
     difficulty: "Medium",
@@ -156,6 +177,7 @@ export const gamesData = [
   },
   {
     slug: "reaction-test",
+    addedAt: "2026-09-04",
     title: "Reaction Time Test",
     category: "Reflex",
     difficulty: "Easy",
@@ -163,6 +185,7 @@ export const gamesData = [
   },
   {
     slug: "word-search",
+    addedAt: "2026-09-04",
     title: "Word Search",
     category: "Word",
     difficulty: "Medium",
@@ -170,6 +193,7 @@ export const gamesData = [
   },
   {
     slug: "sudoku",
+    addedAt: "2026-09-04",
     title: "Sudoku",
     category: "Puzzle",
     difficulty: "Hard",
@@ -178,6 +202,7 @@ export const gamesData = [
   },
   {
     slug: "connect4",
+    addedAt: "2026-09-04",
     title: "Connect 4",
     category: "Strategy",
     difficulty: "Medium",
@@ -185,6 +210,7 @@ export const gamesData = [
   },
   {
     slug: "lights-out",
+    addedAt: "2026-09-04",
     title: "Lights Out",
     category: "Puzzle",
     difficulty: "Medium",
@@ -192,6 +218,7 @@ export const gamesData = [
   },
   {
     slug: "typing-speed",
+    addedAt: "2026-09-04",
     title: "Typing Speed Test",
     category: "Word",
     difficulty: "Medium",
@@ -199,6 +226,7 @@ export const gamesData = [
   },
   {
     slug: "asteroids",
+    addedAt: "2026-09-04",
     title: "Asteroids",
     category: "Arcade",
     difficulty: "Hard",
@@ -206,6 +234,7 @@ export const gamesData = [
   },
   {
     slug: "racing-game",
+    addedAt: "2026-09-04",
     title: "Racing Game",
     category: "Arcade",
     difficulty: "Medium",
@@ -213,6 +242,7 @@ export const gamesData = [
   },
   {
     slug: "match3",
+    addedAt: "2026-09-04",
     title: "Match 3",
     category: "Puzzle",
     difficulty: "Easy",
@@ -220,6 +250,7 @@ export const gamesData = [
   },
   {
     slug: "rps-lizard-spock",
+    addedAt: "2026-09-04",
     title: "RPS Lizard Spock",
     category: "Strategy",
     difficulty: "Easy",
@@ -228,6 +259,7 @@ export const gamesData = [
   },
   {
     slug: "number-memory",
+    addedAt: "2026-09-04",
     title: "Number Memory",
     category: "Reflex",
     difficulty: "Medium",
@@ -236,6 +268,7 @@ export const gamesData = [
   },
   {
     slug: "pinball",
+    addedAt: "2026-09-04",
     title: "Pinball",
     category: "Arcade",
     difficulty: "Medium",
@@ -243,6 +276,7 @@ export const gamesData = [
   },
   {
     slug: "spelling-bee",
+    addedAt: "2026-09-04",
     title: "Spelling Bee",
     category: "Word",
     difficulty: "Hard",
@@ -251,6 +285,7 @@ export const gamesData = [
   },
   {
     slug: "shape-shooter",
+    addedAt: "2026-09-04",
     title: "Shape Shooter",
     category: "Reflex",
     difficulty: "Medium",
@@ -258,6 +293,7 @@ export const gamesData = [
   },
   {
     slug: "word-scramble",
+    addedAt: "2026-09-04",
     title: "Word Scramble",
     category: "Word",
     difficulty: "Medium",
@@ -265,6 +301,7 @@ export const gamesData = [
   },
   {
     slug: "virtual-pet",
+    addedAt: "2026-09-04",
     title: "Virtual Pet",
     category: "Arcade",
     difficulty: "Easy",
@@ -273,6 +310,7 @@ export const gamesData = [
   },
   {
     slug: "frogger",
+    addedAt: "2026-09-04",
     title: "Frogger",
     category: "Arcade",
     difficulty: "Hard",
@@ -280,6 +318,7 @@ export const gamesData = [
   },
   {
     slug: "helicopter",
+    addedAt: "2026-09-04",
     title: "Helicopter Game",
     category: "Arcade",
     difficulty: "Hard",
@@ -287,6 +326,7 @@ export const gamesData = [
   },
   {
     slug: "bingo",
+    addedAt: "2026-09-04",
     title: "Bingo",
     category: "Card",
     difficulty: "Easy",
@@ -294,6 +334,7 @@ export const gamesData = [
   },
   {
     slug: "wheel-of-fortune",
+    addedAt: "2026-09-04",
     title: "Wheel of Fortune",
     category: "Word",
     difficulty: "Medium",
@@ -301,6 +342,7 @@ export const gamesData = [
   },
   {
     slug: "trivia-quiz",
+    addedAt: "2026-09-04",
     title: "Trivia Quiz",
     category: "Word",
     difficulty: "Medium",
@@ -309,6 +351,7 @@ export const gamesData = [
   },
   {
     slug: "minesweeper",
+    addedAt: "2026-09-04",
     title: "Minesweeper",
     category: "Puzzle",
     difficulty: "Hard",
@@ -317,6 +360,7 @@ export const gamesData = [
   },
   {
     slug: "checkers",
+    addedAt: "2026-09-04",
     title: "Checkers",
     category: "Strategy",
     difficulty: "Medium",
@@ -324,6 +368,7 @@ export const gamesData = [
   },
   {
     slug: "card-war",
+    addedAt: "2026-09-04",
     title: "Card War",
     category: "Card",
     difficulty: "Easy",
@@ -331,6 +376,7 @@ export const gamesData = [
   },
   {
     slug: "infinite-runner",
+    addedAt: "2026-09-04",
     title: "Infinite Runner",
     category: "Arcade",
     difficulty: "Medium",
@@ -338,6 +384,7 @@ export const gamesData = [
   },
   {
     slug: "bouncing-ball",
+    addedAt: "2026-09-04",
     title: "Bouncing Ball",
     category: "Arcade",
     difficulty: "Medium",
@@ -345,6 +392,7 @@ export const gamesData = [
   },
   {
     slug: "catch-butterfly",
+    addedAt: "2026-09-04",
     title: "Catch the Butterfly",
     category: "Reflex",
     difficulty: "Easy",
@@ -353,6 +401,7 @@ export const gamesData = [
   },
   {
     slug: "number-sequence",
+    addedAt: "2026-09-04",
     title: "Number Sequence",
     category: "Puzzle",
     difficulty: "Medium",
@@ -361,6 +410,7 @@ export const gamesData = [
   },
   {
     slug: "word-search-adv",
+    addedAt: "2026-09-04",
     title: "Word Search Advanced",
     category: "Word",
     difficulty: "Hard",
@@ -368,6 +418,7 @@ export const gamesData = [
   },
   {
     slug: "simon-color",
+    addedAt: "2026-09-04",
     title: "Simon Color Extended",
     category: "Reflex",
     difficulty: "Hard",
@@ -375,6 +426,7 @@ export const gamesData = [
   },
   {
     slug: "blackjack",
+    addedAt: "2026-09-04",
     title: "Blackjack",
     category: "Card",
     difficulty: "Hard",
@@ -382,6 +434,7 @@ export const gamesData = [
   },
   {
     slug: "math-challenge",
+    addedAt: "2026-09-04",
     title: "Math Challenge",
     category: "Puzzle",
     difficulty: "Medium",
@@ -389,6 +442,7 @@ export const gamesData = [
   },
   {
     slug: "wordle",
+    addedAt: "2026-09-04",
     title: "Wordle Clone",
     category: "Word",
     difficulty: "Medium",
@@ -396,6 +450,7 @@ export const gamesData = [
   },
   {
     slug: "dino-run",
+    addedAt: "2026-09-04",
     title: "Dino Run",
     category: "Arcade",
     difficulty: "Medium",
