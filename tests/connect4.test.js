@@ -16,6 +16,11 @@ const WIN_MOVES = [
   4, 4, 6, 5, 5, 6, 3, 0, 1, 0, 1, 1, 1, 0,
 ];
 
+// A styled component and the element it renders can both have the same role.
+function hasRole(role) {
+  return (node) => typeof node.type === "string" && node.props.role === role;
+}
+
 function installBrowserGlobals(t) {
   const names = ["window", "document", "HTMLElement", "HTMLAnchorElement"];
   const previous = new Map(names.map((name) => [name, Object.getOwnPropertyDescriptor(globalThis, name)]));
@@ -131,9 +136,7 @@ test("Connect Four announces turns and results through the real GameShell", asyn
         return false;
       };
       const status = () => {
-        const regions = tree.root.findAll(
-          (node) => node.props.role === "status" && !isHidden(node),
-        );
+        const regions = tree.root.findAll(hasRole("status")).filter((node) => !isHidden(node));
         assert.equal(regions.length, 1, "exactly one status region should be exposed");
         assert.equal(regions[0].props["aria-atomic"], "true");
         return regions[0].props.children;
@@ -152,7 +155,7 @@ test("Connect Four announces turns and results through the real GameShell", asyn
           tick(399);
           assert.equal(filled(), index);
           assert.equal(status(), "P2's turn");
-          assert.equal(tree.root.findAllByProps({ role: "dialog" }).length, 0);
+          assert.equal(tree.root.findAll(hasRole("dialog")).length, 0);
           tick(1);
         } else {
           click("▼", column);
@@ -165,11 +168,8 @@ test("Connect Four announces turns and results through the real GameShell", asyn
       });
 
       assert.equal(status(), expected);
-      const dialog = tree.root.findByProps({ role: "dialog" });
-      assert.equal(
-        dialog.findAll((node) => node.props.id === "game-shell-result-announcement").length,
-        1,
-      );
+      const dialog = tree.root.find(hasRole("dialog"));
+      assert.equal(dialog.find(hasRole("status")).props.id, "game-shell-result-announcement");
       assert.equal(discs().filter((disc) => disc.props.$win).length, expected === "Draw" ? 0 : 4);
 
       click("Play Again");
@@ -198,7 +198,7 @@ test("Connect Four announces turns and results through the real GameShell", asyn
     const discs = () => tree.root.findAll((node) => Object.hasOwn(node.props, "$win"));
     const filled = () => discs().filter((disc) => disc.props.$player !== null).length;
     const status = () => {
-      const regions = tree.root.findAll((node) => node.props.role === "status");
+      const regions = tree.root.findAll(hasRole("status"));
       assert.equal(regions.length, 1);
       assert.equal(regions[0].props["aria-atomic"], "true");
       return regions[0].props.children;
