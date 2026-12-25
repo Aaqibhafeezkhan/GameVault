@@ -109,7 +109,9 @@ export default function SpellingBee() {
           </SReplayBtn>
         )}
       </SWordBox>
-      {feedback && <SFeedback $type={feedback.type}>{feedback.text}</SFeedback>}
+      <SFeedback $type={feedback?.type} role="status" aria-live="polite" aria-atomic="true">
+        {feedback?.text ?? ""}
+      </SFeedback>
       {preview ? (
         <SWordLabel id="spelling-preview" role="status">{preview}</SWordLabel>
       ) : (
@@ -212,6 +214,7 @@ const SReplayBtn = styled.button`
 const SFeedback = styled.div`
   font-family: ${theme.font.mono};
   font-size: 0.9rem;
+  min-height: 1.25em;
   color: ${(p) =>
     p.$type === "correct" ? theme.colors.success : theme.colors.danger};
 `;

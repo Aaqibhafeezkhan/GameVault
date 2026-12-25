@@ -1,7 +1,7 @@
 import { Suspense, lazy, createContext, useMemo, useEffect } from "react";
 import { HashRouter, Routes, Route } from "react-router-dom";
-import { ThemeProvider } from "styled-components";
-import { lightTheme, darkTheme } from "./styles/theme";
+import styled, { ThemeProvider } from "styled-components";
+import { lightTheme, darkTheme, theme } from "./styles/theme";
 import GlobalStyle from "./styles/GlobalStyle";
 import Navbar from "./components/Navbar/Navbar";
 import HomePage from "./components/HomePage/HomePage";
@@ -14,7 +14,7 @@ export const ThemeModeContext = createContext(null);
 
 const GameComponents = {
   "tic-tac-toe": lazy(() => import("./games/TicTacToe")),
-  "rock-paper-scissors": lazy(() => import("./games/RPSLizardSpock")),
+  "rock-paper-scissors": lazy(() => import("./games/RockPaperScissors")),
   snake: lazy(() => import("./games/Snake")),
   "memory-game": lazy(() => import("./games/MemoryGame")),
   "whack-a-mole": lazy(() => import("./games/WhackAMole")),
@@ -93,7 +93,7 @@ export function GameRoute({ game }) {
 
 function UnknownGameRoute() {
   return (
-    <main style={{ maxWidth: 640, margin: "4rem auto", padding: "1.5rem", textAlign: "center" }}>
+    <main id="main-content" tabIndex={-1} style={{ maxWidth: 640, margin: "4rem auto", padding: "1.5rem", textAlign: "center" }}>
       <h1>Game not found</h1>
       <p style={{ margin: "1rem 0" }}>This game is not in the current catalog.</p>
       <a href="#/" style={{ color: "#6558d3", textDecoration: "underline" }}>Back to game catalog</a>
@@ -125,6 +125,44 @@ function SuspenseFallback() {
   );
 }
 
+const SkipLink = styled.a`
+  position: fixed;
+  top: -48px;
+  left: 16px;
+  z-index: 200;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background: ${theme.colors.accent};
+  color: #fff;
+  font-family: ${theme.font.mono};
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:focus,
+  &:focus-visible {
+    top: 12px;
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+  }
+`;
+
+function handleSkipToMain(event) {
+  event.preventDefault();
+  const target = document.getElementById("main-content");
+  if (!target) return;
+
+  const reducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+
+  target.scrollIntoView({
+    behavior: reducedMotion ? "auto" : "smooth",
+    block: "start",
+  });
+  target.focus({ preventScroll: true });
+}
+
 export default function App() {
   // Forced to false for now as per user request to keep theme bright
   const [isDark, setIsDark] = useLocalStorage("gv_theme_dark", false);
@@ -139,6 +177,7 @@ export default function App() {
       <ThemeProvider theme={activeTheme}>
         <GlobalStyle />
         <HashRouter>
+          <SkipLink id="skip-to-main" href="#main-content" onClick={handleSkipToMain}>Skip to main content</SkipLink>
           <Navbar />
           <Routes>
             <Route path="/" element={<HomePage />} />
