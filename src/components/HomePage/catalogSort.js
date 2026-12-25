@@ -2,6 +2,7 @@ export const SORT_MODES = {
   DEFAULT: "default",
   TITLE: "title",
   DIFFICULTY: "difficulty",
+  RECENTLY_PLAYED: "recently-played",
 };
 
 const DIFFICULTY_ORDER = {
@@ -16,11 +17,11 @@ function compareTitles(a, b) {
 
 /**
  * Return a sorted copy of `games` for the given sort mode.
- * "default" preserves the catalog's original order. Difficulty uses an
- * explicit Easy -> Medium -> Hard order (unknown values sort last) with a
- * deterministic title tie-breaker. The input array is never mutated.
+ * "default" preserves catalog order. Difficulty sorts Easy -> Medium -> Hard.
+ * Recently played follows the supplied newest-first slug list, then keeps
+ * unplayed games in their incoming order. The input array is never mutated.
  */
-export function sortGames(games, sortMode) {
+export function sortGames(games, sortMode, recentSlugs = []) {
   if (sortMode === SORT_MODES.TITLE) {
     return [...games].sort(compareTitles);
   }
@@ -30,6 +31,25 @@ export function sortGames(games, sortMode) {
       const rankB = DIFFICULTY_ORDER[b.difficulty] ?? Number.MAX_SAFE_INTEGER;
       return rankA - rankB || compareTitles(a, b);
     });
+  }
+  if (sortMode === SORT_MODES.RECENTLY_PLAYED) {
+    const recentRank = new Map();
+    if (Array.isArray(recentSlugs)) {
+      recentSlugs.forEach((slug, index) => {
+        if (typeof slug === "string" && !recentRank.has(slug)) {
+          recentRank.set(slug, index);
+        }
+      });
+    }
+
+    return games
+      .map((game, index) => ({ game, index }))
+      .sort((a, b) => {
+        const rankA = recentRank.get(a.game.slug) ?? Number.MAX_SAFE_INTEGER;
+        const rankB = recentRank.get(b.game.slug) ?? Number.MAX_SAFE_INTEGER;
+        return rankA - rankB || a.index - b.index;
+      })
+      .map(({ game }) => game);
   }
   return games;
 }

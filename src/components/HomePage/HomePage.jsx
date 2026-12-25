@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect, useRef } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
@@ -28,17 +28,64 @@ const DIFFICULTY_COLORS = {
 export default function HomePage() {
   const navigate = useNavigate();
   const [search, setSearch] = useState("");
+  const searchInputRef = useRef(null);
   const [category, setCategory] = useState("All");
   const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
   const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
+  const recentSlugs = recentGames.map(game => game.slug);
+  const recentSlugKey = recentSlugs.join("|");
 
   const filtered = useMemo(() => {
     const matches = filterGames(gamesData, { search, category, favoriteSlugs });
-    return sortGames(matches, sortMode);
-  }, [search, category, sortMode, favoriteSlugs.join("|")]);
+    return sortGames(matches, sortMode, recentSlugs);
+  }, [search, category, sortMode, favoriteSlugs.join("|"), recentSlugKey]);
+
+  useEffect(() => {
+    const handleCatalogShortcut = (event) => {
+      if (
+        event.defaultPrevented ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.isComposing
+      ) {
+        return;
+      }
+
+      const target = event.target;
+      const tagName = target?.tagName?.toUpperCase();
+      const isEditing =
+        target?.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(tagName);
+
+      if (event.key === "/" && !isEditing) {
+        event.preventDefault();
+        searchInputRef.current?.focus();
+        return;
+      }
+
+      if (
+        event.key === "Escape" &&
+        searchInputRef.current?.parentElement?.contains(document.activeElement) &&
+        search
+      ) {
+        event.preventDefault();
+        setSearch("");
+        searchInputRef.current?.focus();
+      }
+    };
+
+    window.addEventListener("keydown", handleCatalogShortcut);
+    return () => window.removeEventListener("keydown", handleCatalogShortcut);
+  }, [search]);
+
+  const clearSearch = () => {
+    setSearch("");
+    searchInputRef.current?.focus();
+  };
 
   const resetFilters = () => { setSearch(""); setCategory("All"); setSortMode(SORT_MODES.DEFAULT); };
 
@@ -67,13 +114,22 @@ export default function HomePage() {
         <SSearchWrap>
           <SSearchIcon aria-hidden="true">⌕</SSearchIcon>
           <SSearch
+            ref={searchInputRef}
             id="game-search"
             type="text"
             placeholder="Search games..."
             aria-label="Search games"
+            aria-keyshortcuts="/"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          {search ? (
+            <SSearchClear type="button" aria-label="Clear search" onClick={clearSearch}>
+              <span aria-hidden="true">×</span>
+            </SSearchClear>
+          ) : (
+            <SSearchHint aria-hidden="true">Press <kbd>/</kbd></SSearchHint>
+          )}
         </SSearchWrap>
         <SFilterRow role="group" aria-label="Category filters">
           {CATEGORIES.map((cat) => (
@@ -99,6 +155,7 @@ export default function HomePage() {
             <option value={SORT_MODES.DEFAULT}>Default order</option>
             <option value={SORT_MODES.TITLE}>Title (A–Z)</option>
             <option value={SORT_MODES.DIFFICULTY}>Difficulty (Easy to Hard)</option>
+            <option value={SORT_MODES.RECENTLY_PLAYED}>Recently played</option>
           </SSortSelect>
         </SSortRow>
       </SControls>
@@ -274,6 +331,8 @@ const SSearchIcon = styled.span`
 
 const SSearch = styled.input`
   width: 100%;
+  min-width: 0;
+  flex: 1;
   background: transparent;
   border: 0;
   color: ${theme.colors.text};
@@ -287,6 +346,57 @@ const SSearch = styled.input`
 
   &:focus-visible {
     outline: none;
+  }
+`;
+
+const SSearchClear = styled.button`
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  color: ${theme.colors.textMuted};
+  font-size: 1.35rem;
+  line-height: 1;
+
+  &:hover {
+    background: ${theme.colors.surfaceAlt};
+    color: ${theme.colors.text};
+  }
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 420px), (pointer: coarse) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+`;
+
+const SSearchHint = styled.span`
+  flex: 0 0 auto;
+  color: ${theme.colors.textMuted};
+  font-family: ${theme.font.mono};
+  font-size: 0.65rem;
+  white-space: nowrap;
+
+  kbd {
+    display: inline-block;
+    min-width: 20px;
+    padding: 3px 5px;
+    text-align: center;
+    border: 1px solid ${theme.colors.border};
+    border-radius: 4px;
+    background: ${theme.colors.surface};
+    font: inherit;
+  }
+
+  @media (max-width: 599px) {
+    display: none;
   }
 `;
 

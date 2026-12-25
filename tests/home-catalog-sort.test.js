@@ -4,11 +4,11 @@ import { readFile } from "node:fs/promises";
 import { SORT_MODES, sortGames } from "../src/components/HomePage/catalogSort.js";
 
 const games = [
-  { title: "Zebra Puzzle", difficulty: "Hard", category: "Puzzle", description: "stripes" },
-  { title: "apple match", difficulty: "Easy", category: "Puzzle", description: "fruit" },
-  { title: "Minesweeper", difficulty: "Medium", category: "Strategy", description: "mines" },
-  { title: "Banana Sort", difficulty: "Easy", category: "Puzzle", description: "fruit" },
-  { title: "Chess", difficulty: "Hard", category: "Strategy", description: "board" },
+  { slug: "zebra-puzzle", title: "Zebra Puzzle", difficulty: "Hard", category: "Puzzle", description: "stripes" },
+  { slug: "apple-match", title: "apple match", difficulty: "Easy", category: "Puzzle", description: "fruit" },
+  { slug: "minesweeper", title: "Minesweeper", difficulty: "Medium", category: "Strategy", description: "mines" },
+  { slug: "banana-sort", title: "Banana Sort", difficulty: "Easy", category: "Puzzle", description: "fruit" },
+  { slug: "chess", title: "Chess", difficulty: "Hard", category: "Strategy", description: "board" },
 ];
 
 test("default sort preserves the original catalog order without mutating it", () => {
@@ -58,6 +58,27 @@ test("sorting applies after search/category filtering", () => {
   );
 });
 
+test("recently played sort puts newest games first and preserves catalog order for the rest", () => {
+  const before = games.slice();
+  const result = sortGames(games, SORT_MODES.RECENTLY_PLAYED, [
+    "chess",
+    "missing-game",
+    "minesweeper",
+    "chess",
+  ]);
+
+  assert.deepEqual(
+    result.map((game) => game.title),
+    ["Chess", "Minesweeper", "Zebra Puzzle", "apple match", "Banana Sort"],
+  );
+  assert.deepEqual(games, before);
+});
+
+test("recently played sort safely handles missing or malformed history", () => {
+  assert.deepEqual(sortGames(games, SORT_MODES.RECENTLY_PLAYED).map((g) => g.title), games.map((g) => g.title));
+  assert.deepEqual(sortGames(games, SORT_MODES.RECENTLY_PLAYED, null).map((g) => g.title), games.map((g) => g.title));
+});
+
 test("unknown difficulty values sort after Hard, still tie-broken by title", () => {
   const withUnknown = [
     { title: "Mystery", difficulty: "Extreme" },
@@ -80,7 +101,8 @@ test("HomePage exposes a labeled sort control defaulting to the current order", 
   assert.match(source, />Default order<\/option>/);
   assert.match(source, />Title \(A–Z\)<\/option>/);
   assert.match(source, />Difficulty \(Easy to Hard\)<\/option>/);
+  assert.match(source, />Recently played<\/option>/);
   // Sorting runs on the already-filtered list, and reset restores default.
-  assert.match(source, /return sortGames\(matches, sortMode\);/);
+  assert.match(source, /return sortGames\(matches, sortMode, recentSlugs\);/);
   assert.match(source, /setSortMode\(SORT_MODES\.DEFAULT\)/);
 });
