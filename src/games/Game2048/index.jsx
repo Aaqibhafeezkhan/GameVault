@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
@@ -6,6 +6,8 @@ import { slide2048Row } from "../../utils/gameRules";
 
 const BOARD_SIZE = 4;
 const WIN_TILE = 2048;
+// Shorter touches, in CSS pixels, are taps and do not move the tiles.
+const MIN_SWIPE_DISTANCE = 30;
 
 function createBoard() {
   const board = Array(BOARD_SIZE)
@@ -87,7 +89,8 @@ export default function Game2048() {
   const [scoreAdd, setScoreAdd] = useState(0);
   const [won, setWon] = useState(false);
   const { setScore, setGameOver } = useGameShell();
-  const touchRef = useState({ x: 0, y: 0 })[0];
+  // Where the only finger on the board started, or null.
+  const touchStartRef = useRef(null);
 
   const handleMove = useCallback(
     (dir) => {
@@ -123,24 +126,34 @@ export default function Game2048() {
     return () => window.removeEventListener("keydown", onKey);
   }, [handleMove]);
 
-  useEffect(() => {
-    const onTouchStart = (e) => {
-      touchRef.x = e.touches[0].clientX;
-      touchRef.y = e.touches[0].clientY;
-    };
-    const onTouchEnd = (e) => {
-      const dx = e.changedTouches[0].clientX - touchRef.x;
-      const dy = e.changedTouches[0].clientY - touchRef.y;
-      if (Math.abs(dx) > Math.abs(dy)) handleMove(dx > 0 ? "right" : "left");
-      else handleMove(dy > 0 ? "down" : "up");
-    };
-    window.addEventListener("touchstart", onTouchStart);
-    window.addEventListener("touchend", onTouchEnd);
-    return () => {
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchend", onTouchEnd);
-    };
-  }, [handleMove, touchRef]);
+  const handleTouchStart = (e) => {
+    const [touch] = e.touches;
+    touchStartRef.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+
+  // A second finger outside the board only shows up here.
+  const handleTouchMove = (e) => {
+    if (e.touches.length > 1) touchStartRef.current = null;
+  };
+
+  const handleTouchEnd = (e) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start || e.touches.length > 0) return;
+    const { clientX: x, clientY: y } = e.changedTouches[0];
+    // A touch keeps its first target, so the event also comes here when the finger left the board.
+    const board = e.currentTarget.getBoundingClientRect();
+    if (x < board.left || x > board.right || y < board.top || y > board.bottom) return;
+    const dx = x - start.x;
+    const dy = y - start.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < MIN_SWIPE_DISTANCE) return;
+    if (Math.abs(dx) > Math.abs(dy)) handleMove(dx > 0 ? "right" : "left");
+    else handleMove(dy > 0 ? "down" : "up");
+  };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = null;
+  };
 
   const restart = () => {
     setBoard(createBoard());
@@ -152,7 +165,12 @@ export default function Game2048() {
   return (
     <SWrapper>
       {won && <SWinBanner>You reached 2048! Keep going!</SWinBanner>}
-      <SBoard>
+      <SBoard
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
+      >
         {board.map((row, r) =>
           row.map((val, c) => (
             <STile key={`${r}-${c}`} $val={val}>
@@ -188,6 +206,8 @@ const SBoard = styled.div`
   background: ${theme.colors.border};
   padding: 8px;
   border-radius: ${theme.radius.md};
+  /* Otherwise the browser scrolls the page on a vertical swipe and cancels the touch. */
+  touch-action: none;
 `;
 const STile = styled.div`
   width: 90px;
