@@ -129,16 +129,16 @@ function handleInput(e, state) {
     d: { x: 1, y: 0 },
   };
   const newDir = dirs[e.key];
-  if (!newDir) return;
-  if (isReverseDirection(state.nextDir, newDir)) return;
+  if (!newDir || isReverseDirection(state.nextDir, newDir)) return false;
   state.nextDir = newDir;
+  return true;
 }
 
 export default function Snake() {
   const [difficulty, setDifficulty] = useState(null);
   const canvasRef = useRef(null);
   const stateRef = useRef(null);
-  const { setScore, setGameOver, paused } = useGameShell();
+  const { setScore, setGameOver, paused, modalOpen } = useGameShell();
   const touchRef = useRef({ x: 0, y: 0 });
 
   const start = useCallback(
@@ -162,14 +162,19 @@ export default function Snake() {
   }, !!difficulty);
 
   useEffect(() => {
-    if (!difficulty) return;
+    if (!difficulty || paused || modalOpen) return;
     const handler = (e) => {
-      if (!stateRef.current) return;
-      handleInput(e, stateRef.current);
+      if (!stateRef.current?.alive || e.defaultPrevented || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+      // Leave text editing, focused controls (including their descendants),
+      // and browser shortcuts to their normal keyboard handling.
+      if (e.target?.isContentEditable || e.target?.closest?.(
+        'input, textarea, select, button, a[href], summary, [role="button"], [role="textbox"], [role="combobox"], [role="slider"], [role="spinbutton"], [role="listbox"], [role="menuitem"], [role="tab"], [role="checkbox"], [role="switch"], [role="radio"]',
+      )) return;
+      if (handleInput(e, stateRef.current) && e.key.startsWith("Arrow")) e.preventDefault();
     };
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
-  }, [difficulty]);
+  }, [difficulty, paused, modalOpen]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
