@@ -30,16 +30,17 @@ const DIFFICULTY_COLORS = {
 export default function HomePage() {
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Restore the shareable catalog view (search/category/sort) from the URL on
+  // Restore the shareable catalog view (search/category/difficulty/sort) from the URL on
   // load; favorites and recently-played data stay in local storage only.
   const [initialUrlState] = useState(() =>
-    parseCatalogUrlState(searchParams, CATEGORIES),
+    parseCatalogUrlState(searchParams, CATEGORIES, DIFFICULTIES),
   );
+  const lastWrittenParamsRef = useRef(searchParams.toString());
   const [search, setSearch] = useState(initialUrlState.search);
   const searchInputRef = useRef(null);
-  const [category, setCategory] = useState("All");
-  const [difficulty, setDifficulty] = useState("All");
-  const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
+  const [category, setCategory] = useState(initialUrlState.category);
+  const [difficulty, setDifficulty] = useState(initialUrlState.difficulty);
+  const [sortMode, setSortMode] = useState(initialUrlState.sortMode);
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
@@ -56,11 +57,12 @@ export default function HomePage() {
   // reloaded. Search typing replaces the current history entry; category and
   // sort changes push a new one, so Back/Forward restores the previous view.
   const updateCatalogState = (patch, { replace = false } = {}) => {
-    const nextState = { search, category, sortMode, ...patch };
+    const nextState = { search, category, difficulty, sortMode, ...patch };
     setSearch(nextState.search);
     setCategory(nextState.category);
+    setDifficulty(nextState.difficulty);
     setSortMode(nextState.sortMode);
-    const nextParams = serializeCatalogUrlState(nextState, CATEGORIES, searchParams);
+    const nextParams = serializeCatalogUrlState(nextState, CATEGORIES, searchParams, DIFFICULTIES);
     if (nextParams.toString() !== searchParams.toString()) {
       lastWrittenParamsRef.current = nextParams.toString();
       setSearchParams(nextParams, { replace });
@@ -73,9 +75,10 @@ export default function HomePage() {
     const paramsString = searchParams.toString();
     if (paramsString === lastWrittenParamsRef.current) return;
     lastWrittenParamsRef.current = paramsString;
-    const urlState = parseCatalogUrlState(searchParams, CATEGORIES);
+    const urlState = parseCatalogUrlState(searchParams, CATEGORIES, DIFFICULTIES);
     setSearch(urlState.search);
     setCategory(urlState.category);
+    setDifficulty(urlState.difficulty);
     setSortMode(urlState.sortMode);
   }, [searchParams]);
 
@@ -116,14 +119,15 @@ export default function HomePage() {
 
     window.addEventListener("keydown", handleCatalogShortcut);
     return () => window.removeEventListener("keydown", handleCatalogShortcut);
-  }, [search, category, sortMode, searchParams]);
+  }, [search, category, difficulty, sortMode, searchParams]);
 
   const clearSearch = () => {
     updateCatalogState({ search: "" }, { replace: true });
     searchInputRef.current?.focus();
   };
 
-  const resetFilters = () => { setSearch(""); setCategory("All"); setDifficulty("All"); setSortMode(SORT_MODES.DEFAULT); };
+  const resetFilters = () =>
+    updateCatalogState({ search: "", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT });
 
   // Picks only from the current filtered results, so search/category/difficulty/sort
   // are respected; does nothing when there are no results.
@@ -189,7 +193,7 @@ export default function HomePage() {
           <SSortSelect
             id="game-difficulty"
             value={difficulty}
-            onChange={(e) => setDifficulty(e.target.value)}
+            onChange={(e) => updateCatalogState({ difficulty: e.target.value })}
           >
             {DIFFICULTIES.map((level) => <option key={level} value={level}>{level}</option>)}
           </SSortSelect>
