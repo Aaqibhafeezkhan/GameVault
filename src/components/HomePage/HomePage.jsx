@@ -8,6 +8,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
 import { pickRandomGame } from "./catalogRandom";
 import { filterGames, getDifficulties } from "./catalogFilter";
+import ProgressBackup from "./ProgressBackup";
 
 const CATEGORIES = [
   "All",
@@ -170,6 +171,8 @@ export default function HomePage() {
           </SSortSelect>
         </SSortRow>
       </SControls>
+
+      <ProgressBackup />
 
       <SResultsBar>
         <SResultCount role="status" aria-live="polite" aria-atomic="true">
