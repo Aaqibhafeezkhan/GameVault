@@ -136,3 +136,34 @@ test("recent sorting composes with Favorites, search, result counts, and reset",
   assert.equal(await page.locator("#game-sort").inputValue(), "default");
   assert.equal(await categories.getByRole("button", { name: "All", exact: true }).getAttribute("aria-pressed"), "true");
 });
+
+test("difficulty filter keeps the other controls and is cleared by reset", async (t) => {
+  const server = await createServer({ base: "/", server: { host: "127.0.0.1", port: 0 } });
+  t.after(() => server.close());
+  await server.listen();
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+  t.after(() => browser.close());
+
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.goto(server.resolvedUrls.local[0]);
+
+  const difficulty = page.getByLabel("Difficulty", { exact: true });
+  const cards = page.getByRole("link", { name: /^Play / });
+  const total = await cards.count();
+  await page.locator("#game-sort").selectOption("title");
+  await page.getByRole("button", { name: "Puzzle", exact: true }).click();
+  await difficulty.selectOption("Hard");
+  const levels = await cards.evaluateAll((items) => items.map((item) => item.querySelector("h2 + span").textContent));
+  assert.ok(levels.length > 0 && levels.every((level) => level === "Hard"));
+  assert.equal(await page.locator("#game-sort").inputValue(), "title");
+
+  await page.getByRole("textbox", { name: "Search games" }).fill("no such game");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  assert.equal(await difficulty.inputValue(), "All");
+  assert.equal(await cards.count(), total);
+
+  await difficulty.selectOption("Easy");
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  assert.equal(await difficulty.inputValue(), "All");
+});

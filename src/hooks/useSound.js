@@ -1,13 +1,17 @@
 import { useRef, useCallback, useEffect } from "react";
 import { useGameShell } from "../components/GameShell/GameShell";
+import { DEFAULT_VOLUME } from "../utils/volume";
 
 export function useSound(enabled = true) {
-  const { soundEnabled: shellSoundEnabled = true } = useGameShell() ?? {};
+  const { soundEnabled: shellSoundEnabled = true, volume = DEFAULT_VOLUME } = useGameShell() ?? {};
   const isEnabled = Boolean(enabled && shellSoundEnabled);
   const ctxRef = useRef(null);
   const timeoutsRef = useRef(new Set());
   const isEnabledRef = useRef(isEnabled);
   isEnabledRef.current = isEnabled;
+  // Read when a tone starts, so queued notes follow the slider too.
+  const volumeRef = useRef(volume);
+  volumeRef.current = volume;
 
   const cancelQueuedTones = useCallback(() => {
     for (const handle of timeoutsRef.current) {
@@ -34,6 +38,8 @@ export function useSound(enabled = true) {
     (frequency, duration, type = "sine") => {
       const isEnabled = isEnabledRef.current;
       if (!isEnabled) return;
+      const level = volumeRef.current / 100;
+      if (level <= 0) return;
       try {
         const ctx = getCtx();
         const osc = ctx.createOscillator();
@@ -42,9 +48,9 @@ export function useSound(enabled = true) {
         gain.connect(ctx.destination);
         osc.type = type;
         osc.frequency.setValueAtTime(frequency, ctx.currentTime);
-        gain.gain.setValueAtTime(0.12, ctx.currentTime);
+        gain.gain.setValueAtTime(0.12 * level, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(
-          0.001,
+          0.001 * level,
           ctx.currentTime + duration,
         );
         osc.start(ctx.currentTime);
