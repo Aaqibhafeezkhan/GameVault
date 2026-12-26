@@ -4,6 +4,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore } from "../../utils/bestScore";
+import { DEFAULT_VOLUME, normalizeVolume } from "../../utils/volume";
 import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
 
 const GameShellContext = createContext(null);
@@ -14,6 +15,7 @@ export function useGameShell() {
 
 const MODAL_OVERLAY_Z = 200;
 const RUN_DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const SLIDER_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -57,6 +59,8 @@ export default function GameShell({ title, children, instructions }) {
   const confirmingClear = Boolean(historyView?.confirming);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
+  const [storedVolume, setStoredVolume] = useLocalStorage("gv_master_volume", DEFAULT_VOLUME);
+  const volume = normalizeVolume(storedVolume);
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const pendingNavigationRef = useRef(null);
@@ -330,6 +334,7 @@ export default function GameShell({ title, children, instructions }) {
     modalOpen,
     setPaused,
     soundEnabled: Boolean(soundEnabled),
+    volume,
   };
 
   return (
@@ -358,6 +363,19 @@ export default function GameShell({ title, children, instructions }) {
               >
                 {soundEnabled ? "🔊" : "🔇"}
               </SIconBtn>
+              <SVolume
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                title={`Volume: ${volume}%`}
+                aria-label="Master volume"
+                aria-valuetext={`${volume}%`}
+                value={volume}
+                onChange={(event) => setStoredVolume(normalizeVolume(event.target.valueAsNumber))}
+                // Games listen for these keys on the window and would move or cancel them.
+                onKeyDown={(event) => { if (SLIDER_KEYS.includes(event.key)) event.stopPropagation(); }}
+              />
               <SIconBtn
                 type="button"
                 title={pauseOnFocusLoss ? "Disable pause when tab is hidden" : "Enable pause when tab is hidden"}
@@ -618,6 +636,7 @@ const SMetaValue = styled.span`
 
 const SControls = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: ${theme.space[2]}px;
 `;
@@ -654,6 +673,18 @@ const SIconBtn = styled.button`
   &:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+`;
+
+const SVolume = styled.input`
+  width: 84px;
+  height: 36px;
+  accent-color: ${theme.colors.accent};
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
   }
 `;
 
