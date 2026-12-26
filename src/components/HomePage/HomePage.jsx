@@ -671,6 +671,8 @@ const SRecentLink = styled(Link)`
 `;
 
 const SCardTop = styled.div`
+  /* Keeps the title and badge clear of the favorite button. */
+  padding-right: 38px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -678,7 +680,6 @@ const SCardTop = styled.div`
 `;
 
 const SCardTitle = styled.h2`
-  padding-right: 2.2rem;
   font-family: ${theme.font.display};
   font-weight: 650;
   font-size: 1.05rem;
