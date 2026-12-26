@@ -88,3 +88,82 @@ test("recently played sort respects the current category filter", async (t) => {
     ["Play Snake", "Play Tetris"],
   );
 });
+
+
+test("recent sorting composes with Favorites, search, result counts, and reset", async (t) => {
+  const server = await createServer({ base: "/", server: { host: "127.0.0.1", port: 0 } });
+  t.after(() => server.close());
+  await server.listen();
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+  t.after(() => browser.close());
+
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.addInitScript(() => {
+    window.localStorage.setItem("gv_recent_games", JSON.stringify([
+      { slug: "wordle", playedAt: 30 },
+      { slug: "tetris", playedAt: 20 },
+    ]));
+    window.localStorage.setItem("gv_favorite_games", JSON.stringify(["wordle", "tetris", "snake"]));
+  });
+  await page.goto(server.resolvedUrls.local[0]);
+
+  const categories = page.getByRole("group", { name: "Category filters" });
+  await categories.getByRole("button", { name: "Favorites", exact: true }).click();
+  await page.locator("#game-sort").selectOption("recently-played");
+  const cards = page.getByRole("link", { name: /^Play / });
+  assert.deepEqual(
+    await cards.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label"))),
+    ["Play Wordle Clone", "Play Tetris", "Play Snake"],
+  );
+  assert.equal(await page.getByRole("status").first().textContent(), "3 games");
+
+  const search = page.getByRole("textbox", { name: "Search games" });
+  await search.fill("tetris");
+  assert.deepEqual(
+    await cards.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label"))),
+    ["Play Tetris"],
+  );
+  await page.keyboard.press("Escape");
+  assert.deepEqual(
+    await cards.evaluateAll((items) => items.map((item) => item.getAttribute("aria-label"))),
+    ["Play Wordle Clone", "Play Tetris", "Play Snake"],
+  );
+  assert.equal(await categories.getByRole("button", { name: "Favorites", exact: true }).getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#game-sort").inputValue(), "recently-played");
+
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  assert.equal(await page.locator("#game-sort").inputValue(), "default");
+  assert.equal(await categories.getByRole("button", { name: "All", exact: true }).getAttribute("aria-pressed"), "true");
+});
+
+test("difficulty filter keeps the other controls and is cleared by reset", async (t) => {
+  const server = await createServer({ base: "/", server: { host: "127.0.0.1", port: 0 } });
+  t.after(() => server.close());
+  await server.listen();
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || "chrome" });
+  t.after(() => browser.close());
+
+  const page = await browser.newPage();
+  t.after(() => page.close());
+  await page.goto(server.resolvedUrls.local[0]);
+
+  const difficulty = page.getByLabel("Difficulty", { exact: true });
+  const cards = page.getByRole("link", { name: /^Play / });
+  const total = await cards.count();
+  await page.locator("#game-sort").selectOption("title");
+  await page.getByRole("button", { name: "Puzzle", exact: true }).click();
+  await difficulty.selectOption("Hard");
+  const levels = await cards.evaluateAll((items) => items.map((item) => item.querySelector("h2 + span").textContent));
+  assert.ok(levels.length > 0 && levels.every((level) => level === "Hard"));
+  assert.equal(await page.locator("#game-sort").inputValue(), "title");
+
+  await page.getByRole("textbox", { name: "Search games" }).fill("no such game");
+  await page.getByRole("button", { name: "Clear filters" }).click();
+  assert.equal(await difficulty.inputValue(), "All");
+  assert.equal(await cards.count(), total);
+
+  await difficulty.selectOption("Easy");
+  await page.getByRole("button", { name: "Reset filters" }).click();
+  assert.equal(await difficulty.inputValue(), "All");
+});

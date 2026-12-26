@@ -4,7 +4,8 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore } from "../../utils/bestScore";
-import { clearRecentRuns, downloadRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
+import { DEFAULT_VOLUME, normalizeVolume } from "../../utils/volume";
+import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
 
 const GameShellContext = createContext(null);
 
@@ -14,6 +15,7 @@ export function useGameShell() {
 
 const MODAL_OVERLAY_Z = 200;
 const RUN_DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const SLIDER_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -57,7 +59,10 @@ export default function GameShell({ title, children, instructions }) {
   const confirmingClear = Boolean(historyView?.confirming);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
+  const [storedVolume, setStoredVolume] = useLocalStorage("gv_master_volume", DEFAULT_VOLUME);
+  const volume = normalizeVolume(storedVolume);
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
+  const [highContrast, setHighContrast] = useLocalStorage("gv_high_contrast", false);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const pendingNavigationRef = useRef(null);
   const pendingHistoryDeltaRef = useRef(null);
@@ -335,13 +340,14 @@ export default function GameShell({ title, children, instructions }) {
     modalOpen,
     setPaused,
     soundEnabled: Boolean(soundEnabled),
+    volume,
   };
 
   return (
     <GameShellContext.Provider value={ctx}>
-      <SShell id="main-content" tabIndex={-1}>
+      <SShell id="main-content" tabIndex={-1} data-high-contrast={highContrast ? "true" : undefined}>
         <SBackground aria-hidden={modalOpen}>
-          <STopBar>
+          <STopBar data-contrast-surface>
             <SGameTitle>{title}</SGameTitle>
             <SMetaRow>
               <SMetaItem>
@@ -353,7 +359,7 @@ export default function GameShell({ title, children, instructions }) {
                 <SMetaValue>{best}</SMetaValue>
               </SMetaItem>
             </SMetaRow>
-            <SControls>
+            <SControls data-contrast-controls>
               <SIconBtn
                 type="button"
                 title={soundEnabled ? "Mute" : "Unmute"}
@@ -363,6 +369,19 @@ export default function GameShell({ title, children, instructions }) {
               >
                 {soundEnabled ? "🔊" : "🔇"}
               </SIconBtn>
+              <SVolume
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                title={`Volume: ${volume}%`}
+                aria-label="Master volume"
+                aria-valuetext={`${volume}%`}
+                value={volume}
+                onChange={(event) => setStoredVolume(normalizeVolume(event.target.valueAsNumber))}
+                // Games listen for these keys on the window and would move or cancel them.
+                onKeyDown={(event) => { if (SLIDER_KEYS.includes(event.key)) event.stopPropagation(); }}
+              />
               <SIconBtn
                 type="button"
                 title={pauseOnFocusLoss ? "Disable pause when tab is hidden" : "Enable pause when tab is hidden"}
@@ -371,6 +390,15 @@ export default function GameShell({ title, children, instructions }) {
                 onClick={() => setPauseOnFocusLoss(value => !value)}
               >
                 {pauseOnFocusLoss ? "◉" : "◎"}
+              </SIconBtn>
+              <SIconBtn
+                type="button"
+                title={highContrast ? "Disable high-contrast game interface" : "Enable high-contrast game interface"}
+                aria-label="High-contrast game interface"
+                aria-pressed={Boolean(highContrast)}
+                onClick={() => setHighContrast(value => !value)}
+              >
+                ◐
               </SIconBtn>
               <SIconBtn
                 ref={pauseButtonRef}
@@ -407,7 +435,7 @@ export default function GameShell({ title, children, instructions }) {
             </SControls>
           </STopBar>
           {instructions && (
-            <SInstructionDetails>
+            <SInstructionDetails data-contrast-surface>
               <summary>How to play</summary>
               <p>{instructions}</p>
               <small>Press P to pause or resume while the game area is active.</small>
@@ -422,6 +450,7 @@ export default function GameShell({ title, children, instructions }) {
         {modalOpen && (
           <SModalOverlay>
             <SModal
+              data-contrast-surface
               ref={modalRef}
               role="dialog"
               aria-modal="true"
@@ -434,6 +463,7 @@ export default function GameShell({ title, children, instructions }) {
                   <SModalTitle id="game-shell-dialog-title">Game Over</SModalTitle>
                   {statusAnnouncement && (
                     <SModalStatus
+                      data-contrast-text
                       id="game-shell-result-announcement"
                       role="status"
                       aria-live="polite"
@@ -452,7 +482,7 @@ export default function GameShell({ title, children, instructions }) {
                       <RunList runs={recentRuns} />
                     </SRunHistory>
                   )}
-                  <SModalActions>
+                  <SModalActions data-contrast-controls>
                     <SModalBtn type="button" onClick={handleRestart}>
                       Play Again
                     </SModalBtn>
@@ -465,7 +495,7 @@ export default function GameShell({ title, children, instructions }) {
                 <>
                   <SPausedTitle id="game-shell-dialog-title">Leave this game?</SPausedTitle>
                   <SPausedText>Your current game session may be lost.</SPausedText>
-                  <SModalActions>
+                  <SModalActions data-contrast-controls>
                     <SModalBtn type="button" $secondary onClick={() => {
                       pendingNavigationRef.current = null;
                       pendingHistoryDeltaRef.current = null;
@@ -482,7 +512,7 @@ export default function GameShell({ title, children, instructions }) {
                 <>
                   <SPausedTitle id="game-shell-dialog-title">Clear run history?</SPausedTitle>
                   <SPausedText>This removes the saved runs for {title}. Your best score is kept.</SPausedText>
-                  <SModalActions>
+                  <SModalActions data-contrast-controls>
                     <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: false }))}>
                       Keep history
                     </SModalBtn>
@@ -496,15 +526,15 @@ export default function GameShell({ title, children, instructions }) {
                   <SPausedTitle id="game-shell-dialog-title">Recent runs</SPausedTitle>
                   <SRunHistory>
                     {historyView.runs === null ? (
-                      <SPausedText role="alert">Run history is unavailable in this browser.</SPausedText>
+                      <SPausedText data-contrast-text role="alert">Run history is unavailable in this browser.</SPausedText>
                     ) : historyView.runs.length === 0 ? (
-                      <SPausedText role="status">No completed runs yet.</SPausedText>
+                      <SPausedText data-contrast-text role="status">No completed runs yet.</SPausedText>
                     ) : (
                       <RunList runs={historyView.runs} />
                     )}
                   </SRunHistory>
                   {historyView.error && <SPausedText role="alert">{historyView.error}</SPausedText>}
-                  <SModalActions>
+                  <SModalActions data-contrast-controls>
                     <SModalBtn type="button" onClick={() => setHistoryView(null)}>
                       Close
                     </SModalBtn>
@@ -571,6 +601,35 @@ const SShell = styled.main`
   display: flex;
   flex-direction: column;
   min-height: calc(100vh - 64px);
+
+  &[data-high-contrast="true"] [data-contrast-surface] {
+    background: #000 !important;
+    color: #fff !important;
+    border: 2px solid #fff !important;
+    box-shadow: none !important;
+  }
+
+  &[data-high-contrast="true"] [data-contrast-surface] * { color: #fff !important; }
+
+  &[data-high-contrast="true"] [data-contrast-controls] button,
+  &[data-high-contrast="true"] [data-contrast-controls] a {
+    background: #000 !important;
+    color: #fff !important;
+    border: 2px solid #ffeb3b !important;
+    text-decoration: underline;
+  }
+
+  &[data-high-contrast="true"] [data-contrast-text] {
+    background: #000 !important;
+    color: #fff !important;
+    border: 1px solid #fff;
+    padding: 4px 6px;
+  }
+
+  &[data-high-contrast="true"] :focus-visible {
+    outline: 3px solid #ffeb3b !important;
+    outline-offset: 3px !important;
+  }
 `;
 
 const SBackground = styled.div`
@@ -628,6 +687,7 @@ const SMetaValue = styled.span`
 
 const SControls = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: ${theme.space[2]}px;
 `;
@@ -664,6 +724,18 @@ const SIconBtn = styled.button`
   &:disabled {
     opacity: 0.4;
     cursor: not-allowed;
+  }
+`;
+
+const SVolume = styled.input`
+  width: 84px;
+  height: 36px;
+  accent-color: ${theme.colors.accent};
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
   }
 `;
 

@@ -13,7 +13,8 @@ GameVault brings its game logic and interfaces together in one React application
 - **54+ playable minigames** across arcade, puzzle, card, word, reflex, and strategy categories.
 - **Self-contained game components** built with JavaScript and React.
 - **Shared arcade interface** for navigation, pause controls, and score history.
-- **Recent runs view** on every game page with the last ten scores, completion dates, CSV export, and a confirmed clear action.
+- **Master volume** for game sounds, saved in the browser and separate from the mute button.
+- **Recent runs view** on every game page with the last ten scores, completion dates, and a confirmed clear action.
 - **Browser-based play** without requiring a separate game engine.
 
 ## Tech stack
