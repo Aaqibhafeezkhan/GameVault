@@ -15,6 +15,8 @@ test("catalog keyboard shortcuts focus and clear search without hijacking text e
   await page.goto(server.resolvedUrls.local[0]);
 
   const search = page.getByRole("textbox", { name: "Search games" });
+  // The page can finish loading before the catalog is on screen.
+  await search.waitFor();
   await page.keyboard.press("/");
   assert.equal(await search.evaluate((element) => element === document.activeElement), true);
   assert.equal(await search.getAttribute("aria-keyshortcuts"), "/");
