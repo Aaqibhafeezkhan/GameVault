@@ -4,7 +4,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore } from "../../utils/bestScore";
-import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
+import { clearRecentRuns, downloadRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
 
 const GameShellContext = createContext(null);
 
@@ -123,6 +123,11 @@ export default function GameShell({ title, children, instructions }) {
       confirming: false,
       error: cleared ? "" : "Run history could not be cleared.",
     }));
+  };
+
+  const exportHistory = () => {
+    const exported = downloadRecentRuns(title, historyView.runs);
+    setHistoryView((view) => ({ ...view, error: exported ? "" : "Run history could not be exported." }));
   };
 
   useEffect(() => {
@@ -504,9 +509,14 @@ export default function GameShell({ title, children, instructions }) {
                       Close
                     </SModalBtn>
                     {historyView.runs?.length > 0 && (
-                      <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: true, error: "" }))}>
-                        Clear history
-                      </SModalBtn>
+                      <>
+                        <SModalBtn type="button" $secondary onClick={exportHistory}>
+                          Export CSV
+                        </SModalBtn>
+                        <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: true, error: "" }))}>
+                          Clear history
+                        </SModalBtn>
+                      </>
                     )}
                   </SModalActions>
                 </>
@@ -815,6 +825,8 @@ const SRunList = styled.ol`
 
 const SModalActions = styled.div`
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: ${theme.space[2]}px;
   margin-top: ${theme.space[3]}px;
 `;
