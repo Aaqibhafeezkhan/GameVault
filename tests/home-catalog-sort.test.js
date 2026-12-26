@@ -95,7 +95,7 @@ test("HomePage exposes a labeled sort control defaulting to the current order", 
     new URL("../src/components/HomePage/HomePage.jsx", import.meta.url),
     "utf8",
   );
-  assert.match(source, /useState\(SORT_MODES\.DEFAULT\)/);
+  assert.match(source, /useState\(initialUrlState\.sortMode\)/);
   assert.match(source, /<SSortLabel htmlFor="game-sort">Sort games<\/SSortLabel>/);
   assert.match(source, /id="game-sort"/);
   assert.match(source, />Default order<\/option>/);
@@ -104,7 +104,7 @@ test("HomePage exposes a labeled sort control defaulting to the current order", 
   assert.match(source, />Recently played<\/option>/);
   // Sorting runs on the already-filtered list, and reset restores default.
   assert.match(source, /return sortGames\(matches, sortMode, recentSlugs\);/);
-  assert.match(source, /setSortMode\(SORT_MODES\.DEFAULT\)/);
+  assert.match(source, /sortMode: SORT_MODES\.DEFAULT/);
 });
 
 test("recently added sorts newest first, breaking ties by title and putting unknown dates last", () => {

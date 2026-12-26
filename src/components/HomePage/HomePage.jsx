@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { gamesData } from "../../data/gamesData";
@@ -8,6 +8,10 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
 import { pickRandomGame } from "./catalogRandom";
 import { filterGames } from "./catalogFilter";
+import {
+  parseCatalogUrlState,
+  serializeCatalogUrlState,
+} from "./catalogUrlState";
 import ProgressBackup from "./ProgressBackup";
 
 const CATEGORIES = [
@@ -28,10 +32,19 @@ const DIFFICULTY_COLORS = {
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Restore the shareable catalog view (search/category/sort) from the URL on
+  // load; favorites and recently-played data stay in local storage only.
+  const [initialUrlState] = useState(() =>
+    parseCatalogUrlState(searchParams, CATEGORIES),
+  );
+  const [search, setSearch] = useState(initialUrlState.search);
   const searchInputRef = useRef(null);
-  const [category, setCategory] = useState("All");
-  const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
+  const [category, setCategory] = useState(initialUrlState.category);
+  const [sortMode, setSortMode] = useState(initialUrlState.sortMode);
+  // Query string this component last wrote (or first read), so URL changes
+  // from Back/Forward navigation can be told apart from our own writes.
+  const lastWrittenParamsRef = useRef(searchParams.toString());
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
@@ -43,6 +56,33 @@ export default function HomePage() {
     const matches = filterGames(gamesData, { search, category, favoriteSlugs });
     return sortGames(matches, sortMode, recentSlugs);
   }, [search, category, sortMode, favoriteSlugs.join("|"), recentSlugKey]);
+
+  // Keep the URL in step with the catalog view so it can be shared or
+  // reloaded. Search typing replaces the current history entry; category and
+  // sort changes push a new one, so Back/Forward restores the previous view.
+  const updateCatalogState = (patch, { replace = false } = {}) => {
+    const nextState = { search, category, sortMode, ...patch };
+    setSearch(nextState.search);
+    setCategory(nextState.category);
+    setSortMode(nextState.sortMode);
+    const nextParams = serializeCatalogUrlState(nextState, CATEGORIES, searchParams);
+    if (nextParams.toString() !== searchParams.toString()) {
+      lastWrittenParamsRef.current = nextParams.toString();
+      setSearchParams(nextParams, { replace });
+    }
+  };
+
+  // Restore the catalog view when the URL changes outside our own writes,
+  // e.g. browser Back/Forward navigation or a pasted shared link.
+  useEffect(() => {
+    const paramsString = searchParams.toString();
+    if (paramsString === lastWrittenParamsRef.current) return;
+    lastWrittenParamsRef.current = paramsString;
+    const urlState = parseCatalogUrlState(searchParams, CATEGORIES);
+    setSearch(urlState.search);
+    setCategory(urlState.category);
+    setSortMode(urlState.sortMode);
+  }, [searchParams]);
 
   useEffect(() => {
     const handleCatalogShortcut = (event) => {
@@ -74,21 +114,22 @@ export default function HomePage() {
         search
       ) {
         event.preventDefault();
-        setSearch("");
+        updateCatalogState({ search: "" }, { replace: true });
         searchInputRef.current?.focus();
       }
     };
 
     window.addEventListener("keydown", handleCatalogShortcut);
     return () => window.removeEventListener("keydown", handleCatalogShortcut);
-  }, [search]);
+  }, [search, category, sortMode, searchParams]);
 
   const clearSearch = () => {
-    setSearch("");
+    updateCatalogState({ search: "" }, { replace: true });
     searchInputRef.current?.focus();
   };
 
-  const resetFilters = () => { setSearch(""); setCategory("All"); setSortMode(SORT_MODES.DEFAULT); };
+  const resetFilters = () =>
+    updateCatalogState({ search: "", category: "All", sortMode: SORT_MODES.DEFAULT });
 
   // Picks only from the current filtered results, so search/category/sort
   // are respected; does nothing when there are no results.
@@ -122,7 +163,10 @@ export default function HomePage() {
             aria-label="Search games"
             aria-keyshortcuts="/"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              updateCatalogState({ search: value }, { replace: true });
+            }}
           />
           {search ? (
             <SSearchClear type="button" aria-label="Clear search" onClick={clearSearch}>
@@ -140,7 +184,7 @@ export default function HomePage() {
               $active={category === cat}
               $color={theme.categories[cat] || theme.colors.accent}
               aria-pressed={category === cat}
-              onClick={() => setCategory(cat)}
+              onClick={() => updateCatalogState({ category: cat })}
             >
               {cat}
             </SFilterBtn>
@@ -151,7 +195,7 @@ export default function HomePage() {
           <SSortSelect
             id="game-sort"
             value={sortMode}
-            onChange={(e) => setSortMode(e.target.value)}
+            onChange={(e) => updateCatalogState({ sortMode: e.target.value })}
           >
             <option value={SORT_MODES.DEFAULT}>Default order</option>
             <option value={SORT_MODES.TITLE}>Title (A–Z)</option>
