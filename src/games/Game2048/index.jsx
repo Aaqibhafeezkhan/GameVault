@@ -152,14 +152,21 @@ export default function Game2048() {
   return (
     <SWrapper>
       {won && <SWinBanner>You reached 2048! Keep going!</SWinBanner>}
-      <SBoard>
-        {board.map((row, r) =>
-          row.map((val, c) => (
-            <STile key={`${r}-${c}`} $val={val}>
-              {val > 0 ? val : ""}
-            </STile>
-          )),
-        )}
+      <SBoard role="grid" aria-label="2048 board" aria-readonly="true">
+        {board.map((row, r) => (
+          <SRow key={r} role="row">
+            {row.map((val, c) => (
+              <STile
+                key={c}
+                role="gridcell"
+                aria-label={`Row ${r + 1}, column ${c + 1}: ${val > 0 ? val : "empty"}`}
+                $val={val}
+              >
+                {val > 0 ? val : ""}
+              </STile>
+            ))}
+          </SRow>
+        ))}
       </SBoard>
       <SHint>Arrow keys or swipe to slide tiles</SHint>
       <SRestartBtn onClick={restart}>New Game</SRestartBtn>
@@ -188,6 +195,10 @@ const SBoard = styled.div`
   background: ${theme.colors.border};
   padding: 8px;
   border-radius: ${theme.radius.md};
+`;
+// Groups the tiles of a row for assistive technology; the board's grid still lays them out.
+const SRow = styled.div`
+  display: contents;
 `;
 const STile = styled.div`
   width: 90px;
