@@ -7,7 +7,7 @@ import { getStoredBest } from "../../utils/bestScore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
 import { pickRandomGame } from "./catalogRandom";
-import { filterGames } from "./catalogFilter";
+import { filterGames, getDifficulties } from "./catalogFilter";
 
 const CATEGORIES = [
   "All",
@@ -19,6 +19,7 @@ const CATEGORIES = [
   "Reflex",
   "Strategy",
 ];
+const DIFFICULTIES = getDifficulties(gamesData);
 const DIFFICULTY_COLORS = {
   Easy: theme.colors.success,
   Medium: theme.colors.warning,
@@ -30,6 +31,7 @@ export default function HomePage() {
   const [search, setSearch] = useState("");
   const searchInputRef = useRef(null);
   const [category, setCategory] = useState("All");
+  const [difficulty, setDifficulty] = useState("All");
   const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
@@ -39,9 +41,9 @@ export default function HomePage() {
   const recentSlugKey = recentSlugs.join("|");
 
   const filtered = useMemo(() => {
-    const matches = filterGames(gamesData, { search, category, favoriteSlugs });
+    const matches = filterGames(gamesData, { search, category, difficulty, favoriteSlugs });
     return sortGames(matches, sortMode, recentSlugs);
-  }, [search, category, sortMode, favoriteSlugs.join("|"), recentSlugKey]);
+  }, [search, category, difficulty, sortMode, favoriteSlugs.join("|"), recentSlugKey]);
 
   useEffect(() => {
     const handleCatalogShortcut = (event) => {
@@ -87,9 +89,9 @@ export default function HomePage() {
     searchInputRef.current?.focus();
   };
 
-  const resetFilters = () => { setSearch(""); setCategory("All"); setSortMode(SORT_MODES.DEFAULT); };
+  const resetFilters = () => { setSearch(""); setCategory("All"); setDifficulty("All"); setSortMode(SORT_MODES.DEFAULT); };
 
-  // Picks only from the current filtered results, so search/category/sort
+  // Picks only from the current filtered results, so search/category/difficulty/sort
   // are respected; does nothing when there are no results.
   const surpriseMe = () => {
     const game = pickRandomGame(filtered);
@@ -146,6 +148,14 @@ export default function HomePage() {
           ))}
         </SFilterRow>
         <SSortRow>
+          <SSortLabel htmlFor="game-difficulty">Difficulty</SSortLabel>
+          <SSortSelect
+            id="game-difficulty"
+            value={difficulty}
+            onChange={(e) => setDifficulty(e.target.value)}
+          >
+            {DIFFICULTIES.map((level) => <option key={level} value={level}>{level}</option>)}
+          </SSortSelect>
           <SSortLabel htmlFor="game-sort">Sort games</SSortLabel>
           <SSortSelect
             id="game-sort"
@@ -174,7 +184,7 @@ export default function HomePage() {
           >
             🎲 Surprise me
           </SSurprise>
-          {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
+          {(search || category !== "All" || difficulty !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
         </SResultsActions>
       </SResultsBar>
 
