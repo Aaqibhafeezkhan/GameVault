@@ -74,6 +74,8 @@ test("recent-runs view pauses the game, lists runs and clears them only after co
   assert.deepEqual(scores(), [80, 15]);
   assert.equal(tree.root.findAllByType("time")[0].props.dateTime, new Date(2000).toISOString());
 
+  press("Export CSV");
+  assert.match(text(), /Run history could not be exported/, "the fake document here cannot create a link");
   press("Clear history");
   assert.ok(stored.has(key), "nothing is removed before confirming");
   press("Keep history");
@@ -87,6 +89,7 @@ test("recent-runs view pauses the game, lists runs and clears them only after co
   assert.equal(stored.get("gv_best_History Test"), "80");
   assert.match(text(), /No completed runs yet/);
   assert.equal(button("Clear history"), undefined);
+  assert.equal(button("Export CSV"), undefined, "an empty history has nothing to export");
 
   escape();
   assert.equal(shell.modalOpen, false);
