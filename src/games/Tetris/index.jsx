@@ -3,6 +3,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useGameLoop } from "../../hooks/useGameLoop";
+import { createGamepadReader } from "./gamepad";
 
 const CANVAS_WIDTH = 300;
 const CANVAS_HEIGHT = 600;
@@ -261,12 +262,16 @@ function handleKey(e, state) {
 export default function Tetris() {
   const canvasRef = useRef(null);
   const stateRef = useRef(initialState());
+  const [readGamepad] = useState(() => createGamepadReader());
   const { setScore, setGameOver, paused, modalOpen } = useGameShell();
 
   useGameLoop((timestamp) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
+    // The game loop stops on unmount and while the page is hidden, and this polling with it.
+    for (const key of readGamepad(timestamp, !paused && !modalOpen))
+      handleKey({ key }, stateRef.current);
     if (!paused && stateRef.current.alive)
       update(stateRef.current, timestamp, setScore, setGameOver);
     draw(ctx, stateRef.current);
@@ -290,6 +295,7 @@ export default function Tetris() {
     <SWrapper>
       <SCanvas ref={canvasRef} width={CANVAS_WIDTH} height={CANVAS_HEIGHT} />
       <SHelp>← → move ↑ rotate ↓ soft drop Space hard drop H hold</SHelp>
+      <SHelp>Gamepad: D-pad or left stick move, A rotate, X hard drop, Y hold</SHelp>
     </SWrapper>
   );
 }
