@@ -18,48 +18,52 @@ const CATEGORIES = [
   "Reflex",
   "Strategy",
 ];
+const DIFFICULTIES = ["All", "Easy", "Medium", "Hard"];
 
 test("parsing restores search, category, and sort mode from the URL", () => {
   assert.deepEqual(
-    parseCatalogUrlState("?search=chess&category=Strategy&sort=title", CATEGORIES),
-    { search: "chess", category: "Strategy", sortMode: SORT_MODES.TITLE },
+    parseCatalogUrlState("?search=chess&category=Strategy&difficulty=Hard&sort=title", CATEGORIES, DIFFICULTIES),
+    { search: "chess", category: "Strategy", difficulty: "Hard", sortMode: SORT_MODES.TITLE },
   );
   assert.deepEqual(
     parseCatalogUrlState(
-      new URLSearchParams("search=word+games&category=puzzle&sort=difficulty"),
+      new URLSearchParams("search=word+games&category=puzzle&difficulty=medium&sort=difficulty"),
       CATEGORIES,
+      DIFFICULTIES,
     ),
-    { search: "word games", category: "Puzzle", sortMode: SORT_MODES.DIFFICULTY },
+    { search: "word games", category: "Puzzle", difficulty: "Medium", sortMode: SORT_MODES.DIFFICULTY },
   );
 });
 
 test("parsing an empty or missing query returns the catalog defaults", () => {
-  assert.deepEqual(parseCatalogUrlState("", CATEGORIES), DEFAULT_CATALOG_URL_STATE);
-  assert.deepEqual(parseCatalogUrlState("?", CATEGORIES), DEFAULT_CATALOG_URL_STATE);
-  assert.deepEqual(parseCatalogUrlState(undefined, CATEGORIES), DEFAULT_CATALOG_URL_STATE);
-  assert.deepEqual(parseCatalogUrlState(null, CATEGORIES), DEFAULT_CATALOG_URL_STATE);
+  assert.deepEqual(parseCatalogUrlState("", CATEGORIES, DIFFICULTIES), DEFAULT_CATALOG_URL_STATE);
+  assert.deepEqual(parseCatalogUrlState("?", CATEGORIES, DIFFICULTIES), DEFAULT_CATALOG_URL_STATE);
+  assert.deepEqual(parseCatalogUrlState(undefined, CATEGORIES, DIFFICULTIES), DEFAULT_CATALOG_URL_STATE);
+  assert.deepEqual(parseCatalogUrlState(null, CATEGORIES, DIFFICULTIES), DEFAULT_CATALOG_URL_STATE);
 });
 
 test("invalid category and sort values are ignored safely", () => {
   assert.deepEqual(
-    parseCatalogUrlState("?search=chess&category=Nope&sort=sideways", CATEGORIES),
-    { search: "chess", category: "All", sortMode: SORT_MODES.DEFAULT },
+    parseCatalogUrlState("?search=chess&category=Nope&difficulty=expert&sort=sideways", CATEGORIES, DIFFICULTIES),
+    { search: "chess", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT },
   );
   assert.deepEqual(
-    parseCatalogUrlState("?category=&sort=", CATEGORIES),
+    parseCatalogUrlState("?category=&difficulty=&sort=", CATEGORIES, DIFFICULTIES),
     DEFAULT_CATALOG_URL_STATE,
   );
 });
 
 test("serializing omits default and empty parameters", () => {
   assert.equal(
-    serializeCatalogUrlState(DEFAULT_CATALOG_URL_STATE, CATEGORIES).toString(),
+    serializeCatalogUrlState(DEFAULT_CATALOG_URL_STATE, CATEGORIES, undefined, DIFFICULTIES).toString(),
     "",
   );
   assert.equal(
     serializeCatalogUrlState(
-      { search: "", category: "All", sortMode: SORT_MODES.DEFAULT },
+      { search: "", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT },
       CATEGORIES,
+      undefined,
+      DIFFICULTIES,
     ).toString(),
     "",
   );
@@ -76,22 +80,25 @@ test("serializing round-trips through parsing", () => {
   const state = {
     search: "word games & more",
     category: "Word",
+    difficulty: "Medium",
     sortMode: SORT_MODES.RECENTLY_ADDED,
   };
-  const params = serializeCatalogUrlState(state, CATEGORIES);
-  assert.deepEqual(parseCatalogUrlState(params, CATEGORIES), state);
-  assert.deepEqual(parseCatalogUrlState(`?${params.toString()}`, CATEGORIES), state);
+  const params = serializeCatalogUrlState(state, CATEGORIES, undefined, DIFFICULTIES);
+  assert.deepEqual(parseCatalogUrlState(params, CATEGORIES, DIFFICULTIES), state);
+  assert.deepEqual(parseCatalogUrlState(`?${params.toString()}`, CATEGORIES, DIFFICULTIES), state);
 });
 
 test("serializing preserves unrelated parameters and drops invalid values", () => {
   const params = serializeCatalogUrlState(
-    { search: "chess", category: "NotACategory", sortMode: "sideways" },
+    { search: "chess", category: "NotACategory", difficulty: "Expert", sortMode: "sideways" },
     CATEGORIES,
-    new URLSearchParams("utm_source=share&category=Puzzle&sort=title"),
+    new URLSearchParams("utm_source=share&category=Puzzle&difficulty=Easy&sort=title"),
+    DIFFICULTIES,
   );
   assert.equal(params.get("utm_source"), "share");
   assert.equal(params.get("search"), "chess");
   assert.equal(params.get("category"), null);
+  assert.equal(params.get("difficulty"), null);
   assert.equal(params.get("sort"), null);
 });
 
@@ -100,13 +107,16 @@ test("only view state is serialized, never favorites or recent data", () => {
     {
       search: "",
       category: "Favorites",
+      difficulty: "Medium",
       sortMode: SORT_MODES.RECENTLY_PLAYED,
       favoriteSlugs: ["chess"],
       recentSlugs: ["wordle"],
     },
     CATEGORIES,
+    undefined,
+    DIFFICULTIES,
   );
-  assert.deepEqual([...params.keys()].sort(), ["category", "sort"]);
+  assert.deepEqual([...params.keys()].sort(), ["category", "difficulty", "sort"]);
   assert.equal(params.toString().includes("chess"), false);
   assert.equal(params.toString().includes("wordle"), false);
 });
@@ -117,11 +127,17 @@ test("HomePage restores catalog state from the URL and syncs changes back", asyn
     "utf8",
   );
   assert.match(source, /useSearchParams/);
-  assert.match(source, /parseCatalogUrlState\(searchParams, CATEGORIES\)/);
-  assert.match(source, /serializeCatalogUrlState\(nextState, CATEGORIES, searchParams\)/);
+  assert.match(source, /const lastWrittenParamsRef = useRef\(searchParams\.toString\(\)\)/);
+  assert.match(source, /parseCatalogUrlState\(searchParams, CATEGORIES, DIFFICULTIES\)/);
+  assert.match(source, /serializeCatalogUrlState\(nextState, CATEGORIES, searchParams, DIFFICULTIES\)/);
+  assert.match(source, /useState\(initialUrlState\.category\)/);
+  assert.match(source, /useState\(initialUrlState\.difficulty\)/);
+  assert.match(source, /useState\(initialUrlState\.sortMode\)/);
   // Search typing replaces the current entry; category/sort push a new one,
   // so Back/Forward restores the previous catalog view.
   assert.match(source, /updateCatalogState\(\{ search: value \}, \{ replace: true \}\)/);
   assert.match(source, /updateCatalogState\(\{ category: cat \}\)/);
+  assert.match(source, /updateCatalogState\(\{ difficulty: e\.target\.value \}\)/);
   assert.match(source, /updateCatalogState\(\{ sortMode: e\.target\.value \}\)/);
+  assert.match(source, /setDifficulty\(urlState\.difficulty\)/);
 });
