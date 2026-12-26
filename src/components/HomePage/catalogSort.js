@@ -6,7 +6,7 @@ export const SORT_MODES = {
   RECENTLY_ADDED: "recently-added",
 };
 
-const DIFFICULTY_ORDER = {
+export const DIFFICULTY_ORDER = {
   Easy: 0,
   Medium: 1,
   Hard: 2,
