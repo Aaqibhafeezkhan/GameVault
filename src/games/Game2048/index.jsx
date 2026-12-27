@@ -170,17 +170,30 @@ export default function Game2048() {
     <SWrapper>
       {won && <SWinBanner>You reached 2048! Keep going!</SWinBanner>}
       <SBoard
+        role="grid"
+        aria-label="2048 board"
+        aria-readonly="true"
+        aria-rowcount={BOARD_SIZE}
+        aria-colcount={BOARD_SIZE}
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchCancel}
       >
-        {board.map((row, r) =>
-          row.map((val, c) => (
-            <STile key={`${r}-${c}`} $val={val}>
-              {val > 0 ? val : ""}
-            </STile>
-          )),
-        )}
+        {board.map((row, r) => (
+          <SRow key={r} role="row" aria-rowindex={r + 1}>
+            {row.map((val, c) => (
+              <STile
+                key={c}
+                role="gridcell"
+                aria-colindex={c + 1}
+                aria-label={`Row ${r + 1}, column ${c + 1}: ${val > 0 ? val : "empty"}`}
+                $val={val}
+              >
+                {val > 0 ? val : ""}
+              </STile>
+            ))}
+          </SRow>
+        ))}
       </SBoard>
       <SHint>Arrow keys or swipe to slide tiles</SHint>
       <SRestartBtn onClick={restart}>New Game</SRestartBtn>
@@ -203,14 +216,19 @@ const SWinBanner = styled.div`
   border-radius: ${theme.radius.sm};
 `;
 const SBoard = styled.div`
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   background: ${theme.colors.border};
   padding: 8px;
   border-radius: ${theme.radius.md};
   /* Otherwise the browser scrolls the page on a vertical swipe and cancels the touch. */
   touch-action: none;
+`;
+const SRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(4, 90px);
+  gap: 8px;
 `;
 const STile = styled.div`
   width: 90px;
