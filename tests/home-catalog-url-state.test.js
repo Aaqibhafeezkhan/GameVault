@@ -127,6 +127,7 @@ test("HomePage restores catalog state from the URL and syncs changes back", asyn
     "utf8",
   );
   assert.match(source, /useSearchParams/);
+  assert.match(source, /import\s*{\s*parseCatalogUrlState,\s*serializeCatalogUrlState\s*}\s*from\s*["\']\.\/catalogUrlState\.js["\']/);
   assert.match(source, /const lastWrittenParamsRef = useRef\(searchParams\.toString\(\)\)/);
   assert.match(source, /parseCatalogUrlState\(searchParams, CATEGORIES, DIFFICULTIES\)/);
   assert.match(source, /serializeCatalogUrlState\(nextState, CATEGORIES, searchParams, DIFFICULTIES\)/);

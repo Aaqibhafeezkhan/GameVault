@@ -8,6 +8,7 @@ import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
 import { pickRandomGame } from "./catalogRandom";
 import { filterGames, getDifficulties } from "./catalogFilter";
+import { parseCatalogUrlState, serializeCatalogUrlState } from "./catalogUrlState.js";
 import ProgressBackup from "./ProgressBackup";
 
 const CATEGORIES = [
