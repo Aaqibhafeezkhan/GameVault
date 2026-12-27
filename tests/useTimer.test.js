@@ -20,6 +20,7 @@ function mockIntervals(t) {
     intervals.delete(handle);
   });
   t.mock.method(Date, "now", () => now);
+  t.mock.method(performance, "now", () => now);
 
   return {
     intervals,
