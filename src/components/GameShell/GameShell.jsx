@@ -5,6 +5,7 @@ import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore } from "../../utils/bestScore";
 import { DEFAULT_VOLUME, normalizeVolume } from "../../utils/volume";
+import { getAudioContextClass } from "../../utils/webAudio";
 import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
 
 const GameShellContext = createContext(null);
@@ -14,6 +15,7 @@ export function useGameShell() {
 }
 
 const MODAL_OVERLAY_Z = 200;
+const AUDIO_UNAVAILABLE = "Sound is unavailable in this browser";
 const RUN_DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 const SLIDER_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
 const FOCUSABLE_SELECTOR =
@@ -61,6 +63,9 @@ export default function GameShell({ title, children, instructions }) {
   const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
   const [storedVolume, setStoredVolume] = useLocalStorage("gv_master_volume", DEFAULT_VOLUME);
   const volume = normalizeVolume(storedVolume);
+  // Not stored: the browser can offer sound again on the next visit.
+  const [audioAvailable, setAudioAvailable] = useState(() => Boolean(getAudioContextClass()));
+  const reportAudioUnavailable = useCallback(() => setAudioAvailable(false), []);
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
   const [highContrast, setHighContrast] = useLocalStorage("gv_high_contrast", false);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
@@ -341,6 +346,8 @@ export default function GameShell({ title, children, instructions }) {
     setPaused,
     soundEnabled: Boolean(soundEnabled),
     volume,
+    audioAvailable,
+    reportAudioUnavailable,
   };
 
   return (
@@ -362,26 +369,31 @@ export default function GameShell({ title, children, instructions }) {
             <SControls data-contrast-controls>
               <SIconBtn
                 type="button"
-                title={soundEnabled ? "Mute" : "Unmute"}
+                title={audioAvailable ? (soundEnabled ? "Mute" : "Unmute") : AUDIO_UNAVAILABLE}
                 aria-label="Mute sound"
                 aria-pressed={!soundEnabled}
                 onClick={() => setSoundEnabled((enabled) => !enabled)}
+                disabled={!audioAvailable}
               >
-                {soundEnabled ? "🔊" : "🔇"}
+                {soundEnabled && audioAvailable ? "🔊" : "🔇"}
               </SIconBtn>
               <SVolume
                 type="range"
                 min="0"
                 max="100"
                 step="5"
-                title={`Volume: ${volume}%`}
+                title={audioAvailable ? `Volume: ${volume}%` : AUDIO_UNAVAILABLE}
                 aria-label="Master volume"
                 aria-valuetext={`${volume}%`}
                 value={volume}
+                disabled={!audioAvailable}
                 onChange={(event) => setStoredVolume(normalizeVolume(event.target.valueAsNumber))}
                 // Games listen for these keys on the window and would move or cancel them.
                 onKeyDown={(event) => { if (SLIDER_KEYS.includes(event.key)) event.stopPropagation(); }}
               />
+              {!audioAvailable && (
+                <SAudioNote data-contrast-text>Sound unavailable</SAudioNote>
+              )}
               <SIconBtn
                 type="button"
                 title={pauseOnFocusLoss ? "Disable pause when tab is hidden" : "Enable pause when tab is hidden"}
@@ -737,6 +749,17 @@ const SVolume = styled.input`
     outline: 2px solid ${theme.colors.accent};
     outline-offset: 2px;
   }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+`;
+
+const SAudioNote = styled.span`
+  font-family: ${theme.font.mono};
+  font-size: 0.72rem;
+  color: ${theme.colors.textMuted};
 `;
 
 const SBackBtn = styled.button`
