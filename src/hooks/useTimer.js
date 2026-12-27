@@ -7,6 +7,8 @@ export function useTimer(countDown = false, initialSeconds = 0) {
 
   const start = useCallback(() => {
     if (intervalRef.current) return;
+    // A finished countdown has nothing left to count until reset() gives it time again.
+    if (countDown && elapsedRef.current <= 0) return;
     const startedAt = Date.now();
     const startingSeconds = elapsedRef.current;
     intervalRef.current = setInterval(() => {
@@ -16,6 +18,10 @@ export function useTimer(countDown = false, initialSeconds = 0) {
         : startingSeconds + secondsSinceStart;
       elapsedRef.current = newElapsed;
       setElapsed(newElapsed);
+      if (countDown && newElapsed === 0) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
     }, 200);
   }, [countDown]);
 
