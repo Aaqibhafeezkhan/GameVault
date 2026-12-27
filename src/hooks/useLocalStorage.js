@@ -30,8 +30,12 @@ export function writeStoredValue(key, value, storage) {
   }
 }
 
+// The third result is true while the current value comes from a failed write.
 export function useLocalStorage(key, initial) {
   const [storedValue, setStoredValue] = useState(() => readStoredValue(key, initial));
+  const [writeFailed, setWriteFailed] = useState(false);
+  // Keep batched updates in order without writing inside a React state updater.
+  const valueRef = useRef(storedValue);
   const initialRef = useRef(initial);
   initialRef.current = initial;
 
@@ -44,20 +48,20 @@ export function useLocalStorage(key, initial) {
       if (!event || (event.key !== null && event.key !== key)) {
         return;
       }
-      if (
-        event.storageArea != null &&
-        typeof window.localStorage !== "undefined" &&
-        event.storageArea !== window.localStorage
-      ) {
+      try {
+        if (event.storageArea != null && event.storageArea !== window.localStorage) {
+          return;
+        }
+      } catch {
+        // Access to localStorage itself can be blocked.
         return;
       }
 
       const fallback = initialRef.current;
-      if (event.key === null) {
-        setStoredValue(fallback);
-        return;
-      }
-      setStoredValue(parseStoredValue(event.newValue, fallback));
+      const next = event.key === null ? fallback : parseStoredValue(event.newValue, fallback);
+      valueRef.current = next;
+      setStoredValue(next);
+      setWriteFailed(false);
     };
 
     window.addEventListener("storage", handleStorage);
@@ -68,14 +72,13 @@ export function useLocalStorage(key, initial) {
 
   const setValue = useCallback(
     (value) => {
-      setStoredValue((previous) => {
-        const next = typeof value === "function" ? value(previous) : value;
-        writeStoredValue(key, next);
-        return next;
-      });
+      const next = typeof value === "function" ? value(valueRef.current) : value;
+      valueRef.current = next;
+      setStoredValue(next);
+      setWriteFailed(!writeStoredValue(key, next));
     },
     [key]
   );
 
-  return [storedValue, setValue];
+  return [storedValue, setValue, writeFailed];
 }
