@@ -301,7 +301,7 @@ test('useLocalStorage consumers return to their own defaults after a same-page r
   assert.deepEqual([first.value, second.value, theme.value], [100, 80, false]);
 });
 
-test('useLocalStorage tells other consumers only about writes that were stored', (t) => {
+test('useLocalStorage clears another consumer failure after a successful same-page write', (t) => {
   const env = installFakeWindow(t, { gv_volume: '40' });
   const first = mountUseLocalStorage(t, env, 'gv_volume', 100);
   const second = mountUseLocalStorage(t, env, 'gv_volume', 100);
@@ -310,10 +310,13 @@ test('useLocalStorage tells other consumers only about writes that were stored',
   env.localStorage.setItem = () => { throw new Error('quota exceeded'); };
   first.setValue(20);
   assert.deepEqual([first.value, second.value], [20, 40]);
+  assert.equal(first.writeFailed, true);
+  assert.equal(second.writeFailed, false);
 
   env.localStorage.setItem = setItem;
-  first.setValue(30);
+  second.setValue(30);
   assert.deepEqual([first.value, second.value], [30, 30]);
+  assert.equal(first.writeFailed, false);
 });
 
 test('useLocalStorage ends its same-page subscription on unmount', (t) => {
