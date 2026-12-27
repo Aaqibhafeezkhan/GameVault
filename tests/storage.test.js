@@ -77,6 +77,9 @@ function mountUseLocalStorage(t, env, key, initial) {
     get value() {
       return latest[0];
     },
+    get writeFailed() {
+      return latest[2];
+    },
     setValue(next) {
       act(() => latest[1](next));
     },
@@ -310,4 +313,51 @@ test('useLocalStorage syncs a write from an effect of a component that mounts at
   assert.deepEqual(shown, ['snake']);
   const messages = errors.mock.calls.map((call) => String(call.arguments[0]));
   assert.deepEqual(messages.filter((message) => message.includes('Cannot update a component')), []);
+});
+
+test('useLocalStorage reports quota failures and recovers on a same-value retry', (t) => {
+  const env = installFakeWindow(t);
+  const hook = mountUseLocalStorage(t, env, 'score', 0);
+  hook.setValue(1);
+  assert.equal(env.localStorage.getItem('score'), '1');
+  assert.equal(hook.writeFailed, false);
+
+  const original = env.localStorage.setItem;
+  env.localStorage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+  hook.setValue((score) => score + 1);
+  assert.equal(hook.value, 2);
+  assert.equal(hook.writeFailed, true);
+  assert.equal(env.localStorage.getItem('score'), '1');
+
+  env.localStorage.setItem = original;
+  hook.setValue(hook.value);
+  assert.equal(hook.writeFailed, false);
+  assert.equal(env.localStorage.getItem('score'), '2');
+});
+
+test('useLocalStorage keeps batched updates in memory when storage access is blocked', (t) => {
+  const env = installFakeWindow(t);
+  Object.defineProperty(window, 'localStorage', {
+    get() { throw new DOMException('Blocked', 'SecurityError'); },
+  });
+  const hook = mountUseLocalStorage(t, env, 'score', 0);
+  act(() => {
+    hook.setValue(5);
+    hook.setValue((score) => score + 1);
+  });
+  act(() => env.emitStorage({ key: 'score', newValue: '8', storageArea: env.localStorage }));
+  assert.equal(hook.value, 6);
+  assert.equal(hook.writeFailed, true);
+});
+
+test('a matching storage event replaces an unsaved value and clears the failure', (t) => {
+  const env = installFakeWindow(t);
+  const hook = mountUseLocalStorage(t, env, 'score', 0);
+  env.localStorage.setItem = () => { throw new Error('Full'); };
+  hook.setValue(1);
+  assert.equal(hook.writeFailed, true);
+  act(() => env.emitStorage({ key: 'score', newValue: '8', storageArea: env.localStorage }));
+  assert.equal(hook.writeFailed, false);
+  hook.setValue((score) => score + 1);
+  assert.equal(hook.value, 9);
 });
