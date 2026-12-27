@@ -2,6 +2,26 @@ import { useRef, useCallback, useEffect } from "react";
 import { useGameShell } from "../components/GameShell/GameShell";
 import { DEFAULT_VOLUME } from "../utils/volume";
 
+// A tone that had to wait longer than this for the browser no longer belongs to
+// what the player did, and many of them would start at the same moment.
+const MAX_WAIT_MS = 1000;
+
+function startTone(ctx, frequency, duration, type, level) {
+  const osc = ctx.createOscillator();
+  const gain = ctx.createGain();
+  osc.connect(gain);
+  gain.connect(ctx.destination);
+  osc.type = type;
+  osc.frequency.setValueAtTime(frequency, ctx.currentTime);
+  gain.gain.setValueAtTime(0.12 * level, ctx.currentTime);
+  gain.gain.exponentialRampToValueAtTime(
+    0.001 * level,
+    ctx.currentTime + duration,
+  );
+  osc.start(ctx.currentTime);
+  osc.stop(ctx.currentTime + duration);
+}
+
 export function useSound(enabled = true) {
   const { soundEnabled: shellSoundEnabled = true, volume = DEFAULT_VOLUME } = useGameShell() ?? {};
   const isEnabled = Boolean(enabled && shellSoundEnabled);
@@ -51,23 +71,28 @@ export function useSound(enabled = true) {
     (frequency, duration, type = "sine") => {
       const isEnabled = isEnabledRef.current;
       if (!isEnabled) return;
-      const level = volumeRef.current / 100;
-      if (level <= 0) return;
+      if (volumeRef.current <= 0) return;
       try {
         const ctx = getCtx();
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.type = type;
-        osc.frequency.setValueAtTime(frequency, ctx.currentTime);
-        gain.gain.setValueAtTime(0.12 * level, ctx.currentTime);
-        gain.gain.exponentialRampToValueAtTime(
-          0.001 * level,
-          ctx.currentTime + duration,
-        );
-        osc.start(ctx.currentTime);
-        osc.stop(ctx.currentTime + duration);
+        const start = () => startTone(ctx, frequency, duration, type, volumeRef.current / 100);
+        // iOS calls it "interrupted" after a call or a switch to another app.
+        if (ctx.state !== "suspended" && ctx.state !== "interrupted") {
+          start();
+          return;
+        }
+        // Browsers keep a context suspended until the player does something, and
+        // drop what is scheduled meanwhile. resume() must be called right here,
+        // inside the click or key press.
+        const asked = Date.now();
+        ctx
+          .resume()
+          .then(() => {
+            // Muted, closed or refused in the meantime.
+            if (!isEnabledRef.current || volumeRef.current <= 0) return;
+            if (ctxRef.current !== ctx || ctx.state !== "running") return;
+            if (Date.now() - asked <= MAX_WAIT_MS) start();
+          })
+          .catch(() => {});
       } catch {}
     },
     [getCtx],

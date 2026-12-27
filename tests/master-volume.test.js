@@ -18,8 +18,13 @@ test("master volume scales tones, persists, and is independent of mute", async (
   const stored = new Map();
   const gains = [];
   let contexts = 0;
+  let audio;
+  let resume;
   class FakeAudioContext {
-    constructor() { contexts += 1; this.currentTime = 0; }
+    constructor() { contexts += 1; this.currentTime = 0; audio = this; }
+    resume() {
+      return new Promise((resolve) => { resume = () => { this.state = "running"; resolve(); }; });
+    }
     createOscillator() {
       return { frequency: { setValueAtTime() {} }, connect() {}, start() {}, stop() {} };
     }
@@ -105,6 +110,17 @@ test("master volume scales tones, persists, and is independent of mute", async (
   assert.deepEqual(playedGains(), [], "changing the volume does not unmute");
   toggleMute();
   assert.deepEqual(playedGains(), [0.09]);
+
+  for (const [volume, expected] of [[50, [0.06]], [0, []]]) {
+    setVolume(75);
+    audio.state = "suspended";
+    assert.deepEqual(playedGains(), []);
+    setVolume(volume);
+    resume();
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.deepEqual(gains, expected, "a tone that waited for the browser uses the volume it starts with");
+  }
+  setVolume(75);
 
   mount();
   assert.equal(slider().value, 75, "the volume is restored");
