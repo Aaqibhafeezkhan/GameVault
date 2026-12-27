@@ -1,11 +1,21 @@
 import { useRef, useCallback, useEffect } from "react";
 import { useGameShell } from "../components/GameShell/GameShell";
 import { DEFAULT_VOLUME } from "../utils/volume";
+import { getAudioContextClass } from "../utils/webAudio";
 
 export function useSound(enabled = true) {
-  const { soundEnabled: shellSoundEnabled = true, volume = DEFAULT_VOLUME } = useGameShell() ?? {};
+  const {
+    soundEnabled: shellSoundEnabled = true,
+    volume = DEFAULT_VOLUME,
+    audioAvailable = true,
+    reportAudioUnavailable,
+  } = useGameShell() ?? {};
   const isEnabled = Boolean(enabled && shellSoundEnabled);
   const ctxRef = useRef(null);
+  // Once no context can be created, later tones do not try again. A ref keeps
+  // playTone the same function, because games list it in their effects.
+  const unavailableRef = useRef(false);
+  if (!audioAvailable) unavailableRef.current = true;
   const timeoutsRef = useRef(new Set());
   const isEnabledRef = useRef(isEnabled);
   isEnabledRef.current = isEnabled;
@@ -41,11 +51,17 @@ export function useSound(enabled = true) {
   }, [cancelQueuedTones]);
 
   const getCtx = useCallback(() => {
-    if (!ctxRef.current) {
-      ctxRef.current = new (window.AudioContext || window.webkitAudioContext)();
+    if (ctxRef.current) return ctxRef.current;
+    if (unavailableRef.current) throw new Error("Web Audio is unavailable");
+    try {
+      ctxRef.current = new (getAudioContextClass())();
+    } catch (error) {
+      unavailableRef.current = true;
+      reportAudioUnavailable?.();
+      throw error;
     }
     return ctxRef.current;
-  }, []);
+  }, [reportAudioUnavailable]);
 
   const playTone = useCallback(
     (frequency, duration, type = "sine") => {
