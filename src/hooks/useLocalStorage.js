@@ -1,4 +1,8 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useLayoutEffect, useRef } from "react";
+
+// The browser sends "storage" events to other tabs only, so hooks on this page
+// tell each other about changes through this set.
+const subscribers = new Set();
 
 export function parseStoredValue(rawValue, initial) {
   if (rawValue === null || rawValue === undefined) {
@@ -30,10 +34,39 @@ export function writeStoredValue(key, value, storage) {
   }
 }
 
+// Makes the hooks on this page read a key again after it was written or removed.
+// Without a key all of them do, as after localStorage.clear().
+export function notifyStoredValueChange(key = null, source = null) {
+  for (const subscriber of [...subscribers]) {
+    if (subscriber !== source) subscriber(key);
+  }
+}
+
 export function useLocalStorage(key, initial) {
   const [storedValue, setStoredValue] = useState(() => readStoredValue(key, initial));
+  const latestRef = useRef(storedValue);
+  const subscriberRef = useRef(null);
   const initialRef = useRef(initial);
   initialRef.current = initial;
+
+  const update = useCallback((next) => {
+    latestRef.current = next;
+    setStoredValue(() => next);
+  }, []);
+
+  // A layout effect, so that writes from another component's effect are not missed.
+  useLayoutEffect(() => {
+    const subscriber = (changedKey) => {
+      if (changedKey === null || changedKey === key) {
+        update(readStoredValue(key, initialRef.current));
+      }
+    };
+    subscriberRef.current = subscriber;
+    subscribers.add(subscriber);
+    return () => {
+      subscribers.delete(subscriber);
+    };
+  }, [key, update]);
 
   useEffect(() => {
     if (typeof window === "undefined" || typeof window.addEventListener !== "function") {
@@ -54,27 +87,25 @@ export function useLocalStorage(key, initial) {
 
       const fallback = initialRef.current;
       if (event.key === null) {
-        setStoredValue(fallback);
+        update(fallback);
         return;
       }
-      setStoredValue(parseStoredValue(event.newValue, fallback));
+      update(parseStoredValue(event.newValue, fallback));
     };
 
     window.addEventListener("storage", handleStorage);
     return () => {
       window.removeEventListener("storage", handleStorage);
     };
-  }, [key]);
+  }, [key, update]);
 
   const setValue = useCallback(
     (value) => {
-      setStoredValue((previous) => {
-        const next = typeof value === "function" ? value(previous) : value;
-        writeStoredValue(key, next);
-        return next;
-      });
+      const next = typeof value === "function" ? value(latestRef.current) : value;
+      update(next);
+      if (writeStoredValue(key, next)) notifyStoredValueChange(key, subscriberRef.current);
     },
-    [key]
+    [key, update]
   );
 
   return [storedValue, setValue];
