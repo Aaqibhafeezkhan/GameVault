@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../src/utils/gameHistory.js";
+import { clearRecentRuns, downloadRecentRuns, getRecentRuns, recentRunsToCsv, recordCompletedRun } from "../src/utils/gameHistory.js";
 
 function createStorage() {
   const entries = new Map();
@@ -59,4 +59,31 @@ test("clearing removes one game's history and reports blocked storage", () => {
   assert.equal(clearRecentRuns("Maze", { removeItem: (key) => removed.push(key) }), true);
   assert.deepEqual(removed, ["gv_history_Maze"]);
   assert.equal(clearRecentRuns("Maze", { removeItem() { throw new Error("storage blocked"); } }), false);
+});
+
+test("runs are exported as CSV in the given order", () => {
+  const runs = [
+    { score: 80, completedAt: new Date(2026, 11, 5, 9, 4, 7).getTime() },
+    { score: -1.5, completedAt: new Date(2026, 0, 31, 23, 59, 0).getTime() },
+  ];
+  assert.equal(
+    recentRunsToCsv("Snake", runs),
+    "Game,Score,Completed (local time)\r\nSnake,80,2026-12-05 09:04:07\r\nSnake,-1.5,2026-01-31 23:59:00\r\n",
+  );
+});
+
+test("CSV export escapes commas, quotes, and line breaks", () => {
+  const runs = [{ score: 1, completedAt: new Date(2026, 0, 1).getTime() }];
+  const row = (title) => recentRunsToCsv(title, runs).slice("Game,Score,Completed (local time)\r\n".length);
+  assert.equal(row("Rock, Paper"), '"Rock, Paper",1,2026-01-01 00:00:00\r\n');
+  assert.equal(row('The "Maze"'), '"The ""Maze""",1,2026-01-01 00:00:00\r\n');
+  assert.equal(row("Two\nLines"), '"Two\nLines",1,2026-01-01 00:00:00\r\n');
+  assert.equal(row("Two\rLines"), '"Two\rLines",1,2026-01-01 00:00:00\r\n');
+});
+
+test("empty or unavailable history is not downloaded", (t) => {
+  const createUrl = t.mock.method(URL, "createObjectURL", () => "blob:test");
+  assert.equal(downloadRecentRuns("Snake", []), false);
+  assert.equal(downloadRecentRuns("Snake", null), false);
+  assert.equal(createUrl.mock.callCount(), 0);
 });

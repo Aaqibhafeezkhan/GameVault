@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect, useRef } from "react";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
@@ -6,6 +6,8 @@ import { slide2048Row } from "../../utils/gameRules";
 
 const BOARD_SIZE = 4;
 const WIN_TILE = 2048;
+// Shorter touches, in CSS pixels, are taps and do not move the tiles.
+const MIN_SWIPE_DISTANCE = 30;
 
 function createBoard() {
   const board = Array(BOARD_SIZE)
@@ -87,7 +89,8 @@ export default function Game2048() {
   const [scoreAdd, setScoreAdd] = useState(0);
   const [won, setWon] = useState(false);
   const { setScore, setGameOver } = useGameShell();
-  const touchRef = useState({ x: 0, y: 0 })[0];
+  // Where the only finger on the board started, or null.
+  const touchStartRef = useRef(null);
 
   const handleMove = useCallback(
     (dir) => {
@@ -123,24 +126,38 @@ export default function Game2048() {
     return () => window.removeEventListener("keydown", onKey);
   }, [handleMove]);
 
+  const handleTouchStart = (e) => {
+    const [touch] = e.touches;
+    touchStartRef.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+  };
+
+  // The board gets no events for a second finger that touches the page elsewhere, so watch the whole page.
   useEffect(() => {
     const onTouchStart = (e) => {
-      touchRef.x = e.touches[0].clientX;
-      touchRef.y = e.touches[0].clientY;
+      if (e.touches.length > 1) touchStartRef.current = null;
     };
-    const onTouchEnd = (e) => {
-      const dx = e.changedTouches[0].clientX - touchRef.x;
-      const dy = e.changedTouches[0].clientY - touchRef.y;
-      if (Math.abs(dx) > Math.abs(dy)) handleMove(dx > 0 ? "right" : "left");
-      else handleMove(dy > 0 ? "down" : "up");
-    };
-    window.addEventListener("touchstart", onTouchStart);
-    window.addEventListener("touchend", onTouchEnd);
-    return () => {
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchend", onTouchEnd);
-    };
-  }, [handleMove, touchRef]);
+    window.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+    return () => window.removeEventListener("touchstart", onTouchStart, { capture: true });
+  }, []);
+
+  const handleTouchEnd = (e) => {
+    const start = touchStartRef.current;
+    touchStartRef.current = null;
+    if (!start) return;
+    const { clientX: x, clientY: y } = e.changedTouches[0];
+    // A touch keeps its first target, so the event also comes here when the finger left the board.
+    const board = e.currentTarget.getBoundingClientRect();
+    if (x < board.left || x > board.right || y < board.top || y > board.bottom) return;
+    const dx = x - start.x;
+    const dy = y - start.y;
+    if (Math.max(Math.abs(dx), Math.abs(dy)) < MIN_SWIPE_DISTANCE) return;
+    if (Math.abs(dx) > Math.abs(dy)) handleMove(dx > 0 ? "right" : "left");
+    else handleMove(dy > 0 ? "down" : "up");
+  };
+
+  const handleTouchCancel = () => {
+    touchStartRef.current = null;
+  };
 
   const restart = () => {
     setBoard(createBoard());
@@ -152,14 +169,31 @@ export default function Game2048() {
   return (
     <SWrapper>
       {won && <SWinBanner>You reached 2048! Keep going!</SWinBanner>}
-      <SBoard>
-        {board.map((row, r) =>
-          row.map((val, c) => (
-            <STile key={`${r}-${c}`} $val={val}>
-              {val > 0 ? val : ""}
-            </STile>
-          )),
-        )}
+      <SBoard
+        role="grid"
+        aria-label="2048 board"
+        aria-readonly="true"
+        aria-rowcount={BOARD_SIZE}
+        aria-colcount={BOARD_SIZE}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchCancel}
+      >
+        {board.map((row, r) => (
+          <SRow key={r} role="row" aria-rowindex={r + 1}>
+            {row.map((val, c) => (
+              <STile
+                key={c}
+                role="gridcell"
+                aria-colindex={c + 1}
+                aria-label={`Row ${r + 1}, column ${c + 1}: ${val > 0 ? val : "empty"}`}
+                $val={val}
+              >
+                {val > 0 ? val : ""}
+              </STile>
+            ))}
+          </SRow>
+        ))}
       </SBoard>
       <SHint>Arrow keys or swipe to slide tiles</SHint>
       <SRestartBtn onClick={restart}>New Game</SRestartBtn>
@@ -182,12 +216,19 @@ const SWinBanner = styled.div`
   border-radius: ${theme.radius.sm};
 `;
 const SBoard = styled.div`
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  display: flex;
+  flex-direction: column;
   gap: 8px;
   background: ${theme.colors.border};
   padding: 8px;
   border-radius: ${theme.radius.md};
+  /* Otherwise the browser scrolls the page on a vertical swipe and cancels the touch. */
+  touch-action: none;
+`;
+const SRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(4, 90px);
+  gap: 8px;
 `;
 const STile = styled.div`
   width: 90px;
