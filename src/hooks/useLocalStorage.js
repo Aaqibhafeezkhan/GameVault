@@ -44,14 +44,16 @@ export function notifyStoredValueChange(key = null, source = null) {
 
 export function useLocalStorage(key, initial) {
   const [storedValue, setStoredValue] = useState(() => readStoredValue(key, initial));
+  const [writeFailed, setWriteFailed] = useState(false);
   const latestRef = useRef(storedValue);
   const subscriberRef = useRef(null);
   const initialRef = useRef(initial);
   initialRef.current = initial;
 
-  const update = useCallback((next) => {
+  const update = useCallback((next, clearWriteFailure = true) => {
     latestRef.current = next;
     setStoredValue(() => next);
+    if (clearWriteFailure) setWriteFailed(false);
   }, []);
 
   // A layout effect, so that writes from another component's effect are not missed.
@@ -77,11 +79,12 @@ export function useLocalStorage(key, initial) {
       if (!event || (event.key !== null && event.key !== key)) {
         return;
       }
-      if (
-        event.storageArea != null &&
-        typeof window.localStorage !== "undefined" &&
-        event.storageArea !== window.localStorage
-      ) {
+      try {
+        if (event.storageArea != null && event.storageArea !== window.localStorage) {
+          return;
+        }
+      } catch {
+        // Access to localStorage itself can be blocked.
         return;
       }
 
@@ -102,11 +105,13 @@ export function useLocalStorage(key, initial) {
   const setValue = useCallback(
     (value) => {
       const next = typeof value === "function" ? value(latestRef.current) : value;
-      update(next);
-      if (writeStoredValue(key, next)) notifyStoredValueChange(key, subscriberRef.current);
+      update(next, false);
+      const saved = writeStoredValue(key, next);
+      setWriteFailed(!saved);
+      if (saved) notifyStoredValueChange(key, subscriberRef.current);
     },
     [key, update]
   );
 
-  return [storedValue, setValue];
+  return [storedValue, setValue, writeFailed];
 }
