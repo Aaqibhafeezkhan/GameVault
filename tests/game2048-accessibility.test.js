@@ -31,13 +31,19 @@ test("2048 exposes its board as a grid whose cells say their position and value"
   const [grid, ...otherGrids] = byRole(tree.root, "grid");
   assert.equal(otherGrids.length, 0);
   assert.equal(grid.props["aria-label"], "2048 board");
-  const labels = () => byRole(grid, "row").map((row) => byRole(row, "gridcell").map((cell) => cell.props["aria-label"]));
+  assert.equal(grid.props["aria-rowcount"], 4);
+  assert.equal(grid.props["aria-colcount"], 4);
+  const rows = () => byRole(grid, "row");
+  assert.deepEqual(rows().map((row) => row.props["aria-rowindex"]), [1, 2, 3, 4]);
+  const labels = () => rows().map((row) => byRole(row, "gridcell").map((cell) => cell.props["aria-label"]));
   const boardWith = (tiles) => Array.from({ length: 4 }, (_, r) => Array.from({ length: 4 }, (_, c) => (
     `Row ${r + 1}, column ${c + 1}: ${tiles[`${r},${c}`] ?? "empty"}`)));
 
   assert.deepEqual(labels(), boardWith({ "0,0": 2, "0,1": 2 }));
-  assert.equal(byRole(grid, "gridcell")[0].props.children, 2);
-  assert.equal(byRole(grid, "gridcell")[15].props.children, "");
+  const cells = byRole(grid, "gridcell");
+  assert.deepEqual(cells.map((cell) => cell.props["aria-colindex"]), [1,2,3,4,1,2,3,4,1,2,3,4,1,2,3,4]);
+  assert.equal(cells[0].props.children, 2);
+  assert.equal(cells[15].props.children, "");
 
   // The labels follow the tiles: 2 and 2 merge on the right, and a new 2 takes the first empty cell.
   act(() => window.dispatchEvent(Object.assign(new Event("keydown", { cancelable: true }), { key: "ArrowRight" })));
