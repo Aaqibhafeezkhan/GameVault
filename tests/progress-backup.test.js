@@ -22,6 +22,7 @@ test("progress export round-trips favorites, recents, scores, runs and preferenc
     gv_sound_enabled: "false",
     gv_pause_on_focus_loss: "true",
     gv_high_contrast: "true",
+    gv_master_volume: "35",
   });
   const backup = createProgressBackup(storage, games);
   const parsed = JSON.parse(backup);
@@ -31,7 +32,7 @@ test("progress export round-trips favorites, recents, scores, runs and preferenc
   assert.deepEqual(parsed.progress.recentGames, [{ slug: "snake", playedAt: 200 }, { slug: "tetris", playedAt: 100 }]);
   assert.equal(parsed.progress.bestScores.Snake, 42);
   assert.deepEqual(parsed.progress.runHistory.Snake, [{ score: 42, completedAt: 200 }]);
-  assert.deepEqual(parsed.preferences, { soundEnabled: false, pauseOnFocusLoss: true, highContrast: true });
+  assert.deepEqual(parsed.preferences, { soundEnabled: false, pauseOnFocusLoss: true, highContrast: true, masterVolume: 35 });
 
   const restored = makeStorage({ gv_favorite_games: "[]" });
   assert.deepEqual(applyProgressBackup(backup, restored, games), { ok: true });
@@ -39,6 +40,7 @@ test("progress export round-trips favorites, recents, scores, runs and preferenc
   assert.equal(restored.getItem("gv_best_Snake"), "42");
   assert.equal(restored.getItem("gv_history_Snake"), '[{"score":42,"completedAt":200}]');
   assert.equal(restored.getItem("gv_high_contrast"), "true");
+  assert.equal(restored.getItem("gv_master_volume"), "35");
 });
 
 test("older version-one backups without high contrast restore the default preference", () => {
@@ -109,4 +111,60 @@ test("progress export skips malformed stored records rather than copying corrupt
   assert.deepEqual(backup.progress.recentGames, [{ slug: "snake", playedAt: 5 }]);
   assert.deepEqual(backup.progress.bestScores, {});
   assert.deepEqual(backup.progress.runHistory, {});
+});
+
+function backupWithVolume(...volume) {
+  return {
+    schema: "gamevault.progress",
+    version: 1,
+    progress: { favorites: [], recentGames: [], bestScores: {}, runHistory: {} },
+    preferences: { soundEnabled: true, pauseOnFocusLoss: true, highContrast: false, ...(volume.length ? { masterVolume: volume[0] } : {}) },
+  };
+}
+
+test("progress export writes a valid master volume whatever is stored", () => {
+  for (const [stored, expected] of [[undefined, 100], ["0", 0], ["42.6", 43], ["250", 100], ["-5", 0], ['"loud"', 100], ["{", 100]]) {
+    const storage = makeStorage(stored === undefined ? {} : { gv_master_volume: stored });
+    assert.equal(JSON.parse(createProgressBackup(storage, games)).preferences.masterVolume, expected, String(stored));
+  }
+});
+
+test("importing a backup keeps the master volume between 0 and 100", () => {
+  for (const [volume, expected] of [[0, "0"], [55, "55"], [100, "100"], [101, "100"], [-1, "0"], [12.4, "12"]]) {
+    const storage = makeStorage({ gv_master_volume: "70" });
+    assert.deepEqual(applyProgressBackup(backupWithVolume(volume), storage, games), { ok: true });
+    assert.equal(storage.getItem("gv_master_volume"), expected);
+  }
+});
+
+test("a version-one backup without a master volume restores the default", () => {
+  const storage = makeStorage({ gv_master_volume: "20" });
+  assert.deepEqual(applyProgressBackup(backupWithVolume(), storage, games), { ok: true });
+  assert.equal(storage.getItem("gv_master_volume"), "100");
+});
+
+test("a master volume that is not a number is rejected without changing storage", () => {
+  for (const volume of ["50", null, true, [50], NaN]) {
+    const storage = makeStorage({ gv_master_volume: "20", gv_sound_enabled: "false" });
+    assert.deepEqual(applyProgressBackup(backupWithVolume(volume), storage, games), { ok: false, error: "A saved preference is invalid." });
+    assert.deepEqual([...storage.values], [["gv_master_volume", "20"], ["gv_sound_enabled", "false"]]);
+  }
+});
+
+test("the master volume is rolled back when a later write fails", () => {
+  for (const before of ["20", null]) {
+    const storage = makeStorage(before === null ? {} : { gv_master_volume: before });
+    const { setItem } = storage;
+    let writtenVolume;
+    storage.setItem = (key, value) => {
+      if (key === "gv_best_Snake") throw new Error("quota exceeded");
+      if (key === "gv_master_volume") writtenVolume ??= value;
+      setItem(key, value);
+    };
+    const backup = backupWithVolume(55);
+    backup.progress.bestScores.Snake = 5;
+    assert.equal(applyProgressBackup(backup, storage, games).ok, false);
+    assert.equal(writtenVolume, "55");
+    assert.equal(storage.getItem("gv_master_volume"), before);
+  }
 });
