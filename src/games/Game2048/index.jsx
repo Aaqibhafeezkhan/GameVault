@@ -131,15 +131,19 @@ export default function Game2048() {
     touchStartRef.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
   };
 
-  // A second finger outside the board only shows up here.
-  const handleTouchMove = (e) => {
-    if (e.touches.length > 1) touchStartRef.current = null;
-  };
+  // The board gets no events for a second finger that touches the page elsewhere, so watch the whole page.
+  useEffect(() => {
+    const onTouchStart = (e) => {
+      if (e.touches.length > 1) touchStartRef.current = null;
+    };
+    window.addEventListener("touchstart", onTouchStart, { capture: true, passive: true });
+    return () => window.removeEventListener("touchstart", onTouchStart, { capture: true });
+  }, []);
 
   const handleTouchEnd = (e) => {
     const start = touchStartRef.current;
     touchStartRef.current = null;
-    if (!start || e.touches.length > 0) return;
+    if (!start) return;
     const { clientX: x, clientY: y } = e.changedTouches[0];
     // A touch keeps its first target, so the event also comes here when the finger left the board.
     const board = e.currentTarget.getBoundingClientRect();
@@ -167,7 +171,6 @@ export default function Game2048() {
       {won && <SWinBanner>You reached 2048! Keep going!</SWinBanner>}
       <SBoard
         onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
         onTouchCancel={handleTouchCancel}
       >

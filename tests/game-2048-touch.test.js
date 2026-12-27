@@ -32,9 +32,14 @@ test("2048 moves only on a one-finger swipe that starts and ends on the board", 
   const finger = ([clientX, clientY]) => ({ clientX, clientY });
   const currentTarget = { getBoundingClientRect: () => ({ left: 0, top: 0, right: 400, bottom: 400 }) };
   // `touches` are the fingers still on the screen, `changedTouches` those that the event is about.
-  const fire = (name, touches, changedTouches) => act(() => board().props[name]({
-    currentTarget, touches: touches.map(finger), changedTouches: changedTouches.map(finger),
-  }));
+  // As in a browser, a touch outside the board reaches only the window, and one on the board reaches both.
+  const fireElsewhere = (name, touches, changedTouches) => act(() => window.dispatchEvent(Object.assign(
+    new Event(name.slice(2).toLowerCase()), { touches: touches.map(finger), changedTouches: changedTouches.map(finger) },
+  )));
+  const fire = (name, touches, changedTouches) => {
+    fireElsewhere(name, touches, changedTouches);
+    act(() => board().props[name]({ currentTarget, touches: touches.map(finger), changedTouches: changedTouches.map(finger) }));
+  };
   const start = (...fingers) => fire("onTouchStart", fingers, fingers.slice(-1));
   const end = (at, ...left) => fire("onTouchEnd", left, [at]);
   const swipe = (from, to) => { start(from); end(to); };
@@ -42,23 +47,34 @@ test("2048 moves only on a one-finger swipe that starts and ends on the board", 
   const untouched = [". . . .", ". . . .", ". . . .", ". 2 2 ."];
   assert.deepEqual(tiles(), untouched);
 
+  // All of them go up, because a swipe up would move the tiles.
   const ignored = {
     "a tap": () => swipe([200, 200], [200, 200]),
-    "a movement just below the minimum": () => swipe([200, 200], [200, 229]),
-    "a swipe that ends outside the board": () => swipe([200, 200], [200, 450]),
-    "a cancelled touch": () => { start([200, 200]); fire("onTouchCancel", [], [[200, 300]]); end([200, 300]); },
-    "a second finger on the board": () => { start([200, 200]); start([200, 200], [100, 100]); end([200, 300], [100, 100]); end([100, 200]); },
-    "a second finger elsewhere": () => { start([200, 200]); end([200, 300], [500, 500]); },
+    "a movement just below the minimum": () => swipe([200, 200], [200, 171]),
+    "a swipe that ends outside the board": () => swipe([200, 200], [200, -50]),
+    "a cancelled touch": () => { start([200, 200]); fire("onTouchCancel", [], [[200, 100]]); end([200, 100]); },
+    "a second finger on the board": () => { start([200, 200]); start([200, 200], [100, 100]); end([200, 100], [100, 100]); end([100, 0]); },
+    "a second finger elsewhere": () => {
+      start([200, 200]);
+      fireElsewhere("onTouchStart", [[200, 200], [500, 500]], [[500, 500]]);
+      end([200, 100], [500, 500]);
+      fireElsewhere("onTouchEnd", [], [[500, 500]]);
+    },
     "a second finger elsewhere that is lifted first": () => {
       start([200, 200]);
-      fire("onTouchMove", [[200, 250], [500, 500]], [[200, 250]]);
-      end([200, 300]);
+      fireElsewhere("onTouchStart", [[200, 200], [500, 500]], [[500, 500]]);
+      fireElsewhere("onTouchEnd", [[200, 200]], [[500, 500]]);
+      end([200, 100]);
+    },
+    "a finger elsewhere that was there first": () => {
+      fireElsewhere("onTouchStart", [[500, 500]], [[500, 500]]);
+      start([500, 500], [200, 200]);
+      fireElsewhere("onTouchEnd", [[200, 200]], [[500, 500]]);
+      end([200, 100]);
     },
     "a touch elsewhere on the page": () => {
-      for (const [type, y] of [["touchstart", 500], ["touchend", 700]]) {
-        const event = Object.assign(new Event(type), { touches: [finger([200, y])], changedTouches: [finger([200, y])] });
-        act(() => window.dispatchEvent(event));
-      }
+      fireElsewhere("onTouchStart", [[200, 700]], [[200, 700]]);
+      fireElsewhere("onTouchEnd", [], [[200, 500]]);
     },
   };
   for (const [name, gesture] of Object.entries(ignored)) {
