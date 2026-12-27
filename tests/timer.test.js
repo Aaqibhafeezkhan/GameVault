@@ -6,9 +6,11 @@ import { useTimer } from '../src/hooks/useTimer.js';
 
 function timerHarness(t, ...options) {
   let now = 10_000;
+  let wallClock = 10_000;
   let nextId = 1;
   const intervals = new Map();
-  t.mock.method(Date, 'now', () => now);
+  t.mock.method(Date, 'now', () => wallClock);
+  t.mock.method(performance, 'now', () => now);
   t.mock.method(globalThis, 'setInterval', (callback) => {
     const id = nextId++;
     intervals.set(id, callback);
@@ -36,6 +38,12 @@ function timerHarness(t, ...options) {
     reset(value) { act(() => timer.reset(value)); },
     advance(ms) {
       now += ms;
+      wallClock += ms;
+      act(() => { for (const callback of intervals.values()) callback(); });
+    },
+    // Move only the wall clock, as an OS clock adjustment would, then tick.
+    jumpWallClock(ms) {
+      wallClock += ms;
       act(() => { for (const callback of intervals.values()) callback(); });
     },
   };
@@ -104,4 +112,70 @@ test('starting an active timer does not restart it or duplicate its interval', (
   assert.equal(timer.runningIntervals, 1);
   timer.advance(500);
   assert.equal(timer.seconds, 8);
+});
+
+test('a count-up ignores wall-clock jumps in both directions', (t) => {
+  const timer = timerHarness(t);
+  timer.start();
+  timer.advance(3_000);
+  assert.equal(timer.seconds, 3);
+
+  // Wall clock jumps backward an hour: elapsed must not move backward.
+  timer.jumpWallClock(-3_600_000);
+  assert.equal(timer.seconds, 3);
+
+  // Wall clock jumps forward an hour: elapsed must not leap forward.
+  timer.jumpWallClock(7_200_000);
+  assert.equal(timer.seconds, 3);
+
+  // Real elapsed runtime still advances the timer normally.
+  timer.advance(2_000);
+  assert.equal(timer.seconds, 5);
+});
+
+test('a countdown ignores wall-clock jumps in both directions', (t) => {
+  const timer = timerHarness(t, true, 10);
+  timer.start();
+  timer.advance(3_000);
+  assert.equal(timer.seconds, 7);
+
+  // A forward wall-clock jump must not finish the countdown early.
+  timer.jumpWallClock(3_600_000);
+  assert.equal(timer.seconds, 7);
+  assert.equal(timer.runningIntervals, 1);
+
+  // A backward wall-clock jump must not give time back.
+  timer.jumpWallClock(-7_200_000);
+  assert.equal(timer.seconds, 7);
+
+  timer.advance(7_000);
+  assert.equal(timer.seconds, 0);
+  assert.equal(timer.runningIntervals, 0);
+});
+
+test('stop/resume and reset keep elapsed value across wall-clock jumps', (t) => {
+  const timer = timerHarness(t, true, 10);
+  timer.start();
+  timer.advance(4_000);
+  assert.equal(timer.seconds, 6);
+
+  timer.stop();
+  timer.jumpWallClock(3_600_000);
+  timer.advance(30_000);
+  assert.equal(timer.seconds, 6);
+
+  timer.start();
+  timer.jumpWallClock(-3_600_000);
+  assert.equal(timer.seconds, 6);
+  timer.advance(1_000);
+  assert.equal(timer.seconds, 5);
+
+  timer.stop();
+  timer.reset(8);
+  assert.equal(timer.seconds, 8);
+  timer.start();
+  timer.jumpWallClock(3_600_000);
+  assert.equal(timer.seconds, 8);
+  timer.advance(2_000);
+  assert.equal(timer.seconds, 6);
 });

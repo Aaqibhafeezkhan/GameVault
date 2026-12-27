@@ -20,6 +20,7 @@ function mockIntervals(t) {
     intervals.delete(handle);
   });
   t.mock.method(Date, "now", () => now);
+  t.mock.method(performance, "now", () => now);
 
   return {
     intervals,
@@ -143,4 +144,71 @@ test("count-up and countdown values are preserved across stop and restart", (t) 
 
     hook.unmount();
   }
+});
+
+test("a countdown clears its interval on the first tick that reaches zero", (t) => {
+  const clock = mockIntervals(t);
+  const hook = mountTimer(t, true, 1);
+
+  act(() => hook.timer.start());
+  const [[handle, interval]] = clock.intervals;
+
+  clock.setNow(800);
+  act(() => interval.callback());
+  assert.equal(hook.elapsed(), 1);
+  assert.deepEqual(clock.cleared, []);
+
+  clock.setNow(1000);
+  act(() => interval.callback());
+  assert.equal(hook.elapsed(), 0);
+  assert.deepEqual(clock.cleared, [handle]);
+  assert.equal(clock.intervals.size, 0);
+});
+
+test("a countdown that starts at zero schedules no interval", (t) => {
+  const clock = mockIntervals(t);
+  const hook = mountTimer(t, true, 0);
+
+  act(() => hook.timer.start());
+
+  assert.equal(clock.intervals.size, 0);
+  assert.equal(hook.elapsed(), 0);
+});
+
+test("a finished countdown runs again after reset and start", (t) => {
+  const clock = mockIntervals(t);
+  const hook = mountTimer(t, true, 1);
+
+  act(() => hook.timer.start());
+  const [first] = clock.intervals.values();
+  clock.setNow(1000);
+  act(() => first.callback());
+
+  act(() => hook.timer.start());
+  assert.equal(clock.intervals.size, 0);
+
+  act(() => {
+    hook.timer.reset(3);
+    hook.timer.start();
+  });
+  assert.equal(clock.intervals.size, 1);
+  assert.equal(hook.elapsed(), 3);
+
+  const [second] = clock.intervals.values();
+  clock.setNow(2000);
+  act(() => second.callback());
+  assert.equal(hook.elapsed(), 2);
+  assert.equal(clock.intervals.size, 1);
+});
+
+test("count-up from zero keeps running", (t) => {
+  const clock = mockIntervals(t);
+  const hook = mountTimer(t);
+
+  act(() => hook.timer.start());
+  const [interval] = clock.intervals.values();
+  act(() => interval.callback());
+
+  assert.equal(hook.elapsed(), 0);
+  assert.equal(clock.intervals.size, 1);
 });
