@@ -25,7 +25,20 @@ export function useSound(enabled = true) {
     if (!isEnabled) cancelQueuedTones();
   }, [isEnabled, cancelQueuedTones]);
 
-  useEffect(() => cancelQueuedTones, [cancelQueuedTones]);
+  useEffect(() => {
+    return () => {
+      cancelQueuedTones();
+      const ctx = ctxRef.current;
+      ctxRef.current = null;
+      if (ctx && ctx.state !== "closed" && typeof ctx.close === "function") {
+        try {
+          Promise.resolve(ctx.close()).catch(() => {});
+        } catch {
+          // Ignore synchronous close() failures during teardown.
+        }
+      }
+    };
+  }, [cancelQueuedTones]);
 
   const getCtx = useCallback(() => {
     if (!ctxRef.current) {
