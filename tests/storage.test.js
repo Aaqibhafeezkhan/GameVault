@@ -104,6 +104,53 @@ test('storage write failures do not break game state updates', () => {
   assert.equal(writeStoredValue('recent', [], unavailable), false);
 });
 
+test('useLocalStorage reports quota failures and recovers on a same-value retry', (t) => {
+  const env = installFakeWindow(t);
+  const hook = mountUseLocalStorage(t, env, 'score', 0);
+  hook.setValue(1);
+  assert.equal(env.localStorage.getItem('score'), '1');
+  assert.equal(hook.writeFailed, false);
+
+  const original = env.localStorage.setItem;
+  env.localStorage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError'); };
+  hook.setValue((score) => score + 1);
+  assert.equal(hook.value, 2);
+  assert.equal(hook.writeFailed, true);
+  assert.equal(env.localStorage.getItem('score'), '1');
+
+  env.localStorage.setItem = original;
+  hook.setValue(hook.value);
+  assert.equal(hook.writeFailed, false);
+  assert.equal(env.localStorage.getItem('score'), '2');
+});
+
+test('useLocalStorage keeps batched updates in memory when storage access is blocked', (t) => {
+  const env = installFakeWindow(t);
+  Object.defineProperty(window, 'localStorage', {
+    get() { throw new DOMException('Blocked', 'SecurityError'); },
+  });
+  const hook = mountUseLocalStorage(t, env, 'score', 0);
+  act(() => {
+    hook.setValue(5);
+    hook.setValue((score) => score + 1);
+  });
+  act(() => env.emitStorage({ key: 'score', newValue: '8', storageArea: env.localStorage }));
+  assert.equal(hook.value, 6);
+  assert.equal(hook.writeFailed, true);
+});
+
+test('a matching storage event replaces an unsaved value and clears the failure', (t) => {
+  const env = installFakeWindow(t);
+  const hook = mountUseLocalStorage(t, env, 'score', 0);
+  env.localStorage.setItem = () => { throw new Error('Full'); };
+  hook.setValue(1);
+  assert.equal(hook.writeFailed, true);
+  act(() => env.emitStorage({ key: 'score', newValue: '8', storageArea: env.localStorage }));
+  assert.equal(hook.writeFailed, false);
+  hook.setValue((score) => score + 1);
+  assert.equal(hook.value, 9);
+});
+
 test('useLocalStorage syncs matching storage events and ignores unrelated keys', (t) => {
   const env = installFakeWindow(t, { gv_favorite_games: '["snake"]' });
   const hook = mountUseLocalStorage(t, env, 'gv_favorite_games', []);
