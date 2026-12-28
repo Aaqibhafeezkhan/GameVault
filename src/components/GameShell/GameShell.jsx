@@ -69,6 +69,11 @@ export default function GameShell({ title, children, instructions }) {
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
   const [highContrast, setHighContrast] = useLocalStorage("gv_high_contrast", false);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const shellRef = useRef(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const isFullscreenRef = useRef(isFullscreen);
+  isFullscreenRef.current = isFullscreen;
+  const fullscreenSupported = typeof document !== "undefined" && document.fullscreenEnabled === true;
   const pendingNavigationRef = useRef(null);
   const pendingHistoryDeltaRef = useRef(null);
   const restoringHistoryRef = useRef(false);
@@ -321,6 +326,32 @@ export default function GameShell({ title, children, instructions }) {
     };
   }, [modalOpen, confirmExitOpen, historyOpen, confirmingClear]);
 
+  const toggleFullscreen = useCallback(() => {
+    if (!fullscreenSupported) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.()?.catch?.(() => {});
+    } else {
+      shellRef.current?.requestFullscreen?.()?.catch?.(() => {});
+    }
+  }, [fullscreenSupported]);
+
+  useEffect(() => {
+    if (!fullscreenSupported) return undefined;
+
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(shellRef.current) && document.fullscreenElement === shellRef.current);
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      // Refs are already detached by the time this cleanup runs on unmount,
+      // so rely on the ref mirroring state rather than comparing elements.
+      if (isFullscreenRef.current) {
+        document.exitFullscreen?.()?.catch?.(() => {});
+      }
+    };
+  }, [fullscreenSupported]);
+
   const confirmExit = useCallback(() => {
     const destination = pendingNavigationRef.current;
     const historyDelta = pendingHistoryDeltaRef.current;
@@ -352,7 +383,7 @@ export default function GameShell({ title, children, instructions }) {
 
   return (
     <GameShellContext.Provider value={ctx}>
-      <SShell id="main-content" tabIndex={-1} data-high-contrast={highContrast ? "true" : undefined}>
+      <SShell ref={shellRef} id="main-content" tabIndex={-1} data-high-contrast={highContrast ? "true" : undefined}>
         <SBackground aria-hidden={modalOpen}>
           <STopBar data-contrast-surface>
             <SGameTitle>{title}</SGameTitle>
@@ -411,6 +442,20 @@ export default function GameShell({ title, children, instructions }) {
                 onClick={() => setHighContrast(value => !value)}
               >
                 ◐
+              </SIconBtn>
+              <SIconBtn
+                type="button"
+                title={
+                  fullscreenSupported
+                    ? (isFullscreen ? "Exit fullscreen" : "Enter fullscreen")
+                    : "Fullscreen is unavailable in this browser"
+                }
+                aria-label="Toggle fullscreen"
+                aria-pressed={isFullscreen}
+                onClick={toggleFullscreen}
+                disabled={!fullscreenSupported}
+              >
+                {isFullscreen ? "⤡" : "⛶"}
               </SIconBtn>
               <SIconBtn
                 ref={pauseButtonRef}
@@ -574,7 +619,7 @@ export default function GameShell({ title, children, instructions }) {
                     Resume Game
                   </SModalBtn>
                 </>
-              )}
+              )
             </SModal>
           </SModalOverlay>
         )}
