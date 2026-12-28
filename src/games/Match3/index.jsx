@@ -3,7 +3,7 @@ import styled from "styled-components";
 import { useGameTimeouts } from "../../hooks/useGameTimeouts";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
-import { COLS, ROWS, randomGem, createBoard } from "./board.js";
+import { COLS, ROWS, randomGem, findMatches, createPlayableBoard, ensurePlayableBoard } from "./board.js";
 
 const GEM_COLORS = [
   "#fc5c7d",
@@ -15,39 +15,6 @@ const GEM_COLORS = [
 ];
 
 const GEM_NAMES = ["Pink", "Purple", "Yellow", "Green", "Blue", "Orange"];
-
-function findMatches(board) {
-  const matched = Array.from({ length: ROWS }, () => Array(COLS).fill(false));
-  for (let r = 0; r < ROWS; r++) {
-    for (let c = 0; c < COLS - 2; c++) {
-      const v = board[r][c];
-      if (v !== null && v === board[r][c + 1] && v === board[r][c + 2]) {
-        let k = c;
-        while (k < COLS && board[r][k] === v) {
-          matched[r][k] = true;
-          k++;
-        }
-      }
-    }
-  }
-  for (let c = 0; c < COLS; c++) {
-    for (let r = 0; r < ROWS - 2; r++) {
-      const v = board[r][c];
-      if (v !== null && v === board[r + 1][c] && v === board[r + 2][c]) {
-        let k = r;
-        while (k < ROWS && board[k][c] === v) {
-          matched[k][c] = true;
-          k++;
-        }
-      }
-    }
-  }
-  return matched;
-}
-
-function hasAnyMatches(board) {
-  return findMatches(board).some((row) => row.some(Boolean));
-}
 
 function applyGravity(board) {
   const nb = board.map((r) => [...r]);
@@ -77,7 +44,7 @@ function processMatches(board) {
 
 export default function Match3() {
   const { scheduleTimeout } = useGameTimeouts();
-  const [board, setBoard] = useState(createBoard);
+  const [board, setBoard] = useState(createPlayableBoard);
   const [selected, setSelected] = useState(null);
   const [focusIndex, setFocusIndex] = useState(0);
   const gems = useRef([]);
@@ -117,6 +84,7 @@ export default function Match3() {
       const runCascade = (b, mult) => {
         const { board: next2, count: cnt } = processMatches(b);
         if (!cnt) {
+          setBoard(ensurePlayableBoard(b));
           setScore((s) => s + totalScore);
           return;
         }

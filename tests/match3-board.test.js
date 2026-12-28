@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createBoard } from '../src/games/Match3/board.js';
+import { createBoard, createPlayableBoard, ensurePlayableBoard, findMatches, hasLegalMove, hasMatches, reshuffleBoard } from '../src/games/Match3/board.js';
 
 function assertInitialBoard(board) {
   assert.equal(board.length, 8);
@@ -50,6 +50,88 @@ test('initial boards have no matches across deterministic random sequences', (t)
       return state / 0x100000000;
     });
     assertInitialBoard(createBoard());
+    t.mock.restoreAll();
+  }
+});
+
+function deadBoard() {
+  return [
+    [0, 1, 0, 1, 0, 1, 0, 1],
+    [2, 3, 2, 3, 2, 3, 2, 3],
+    [0, 1, 0, 1, 0, 1, 0, 1],
+    [2, 3, 2, 3, 2, 3, 2, 3],
+    [0, 1, 0, 1, 0, 1, 0, 1],
+    [2, 3, 2, 3, 2, 3, 2, 3],
+    [0, 1, 0, 1, 0, 1, 0, 1],
+    [2, 3, 2, 3, 2, 3, 2, 3],
+  ];
+}
+
+function playableBoard() {
+  const board = deadBoard();
+  board[0] = [0, 0, 2, 0, 1, 0, 1, 0];
+  return board;
+}
+
+function assertNoMatches(board) {
+  assert.equal(hasMatches(board), false);
+  assert.ok(findMatches(board).every((row) => row.every((value) => value === false)));
+}
+
+test('deadBoard fixture has no immediate matches and no legal swap', () => {
+  assertNoMatches(deadBoard());
+  assert.equal(hasLegalMove(deadBoard()), false);
+});
+
+test('hasLegalMove finds a swap that creates a match', () => {
+  const board = playableBoard();
+  assertNoMatches(board);
+  assert.equal(hasLegalMove(board), true);
+});
+
+test('ensurePlayableBoard leaves a playable board unchanged', () => {
+  const board = playableBoard();
+  assert.equal(ensurePlayableBoard(board), board);
+});
+
+test('ensurePlayableBoard reshuffles a dead board into a playable one', (t) => {
+  let state = 7;
+  t.mock.method(Math, 'random', () => {
+    state = (state * 1664525 + 1013904223) >>> 0;
+    return state / 0x100000000;
+  });
+  const result = ensurePlayableBoard(deadBoard());
+  assert.equal(result.length, 8);
+  assert.equal(new Set(result).size, 8);
+  assertInitialBoard(result);
+  assertNoMatches(result);
+  assert.equal(hasLegalMove(result), true);
+});
+
+test('reshuffleBoard keeps the dimensions and produces no matches with a legal move', (t) => {
+  for (const value of [0, 1 / 6, 0.5, 1 - Number.EPSILON]) {
+    t.mock.method(Math, 'random', () => value);
+    const result = reshuffleBoard(deadBoard());
+    assert.equal(result.length, 8, `rows for random ${value}`);
+    assert.equal(new Set(result).size, 8, `row copies for random ${value}`);
+    for (const row of result) assert.equal(row.length, 8, `cols for random ${value}`);
+    assertNoMatches(result);
+    assert.equal(hasLegalMove(result), true);
+    t.mock.restoreAll();
+  }
+});
+
+test('createPlayableBoard always produces a board with no matches and a legal move', (t) => {
+  for (let seed = 1; seed <= 24; seed++) {
+    let state = seed;
+    t.mock.method(Math, 'random', () => {
+      state = (state * 1664525 + 1013904223) >>> 0;
+      return state / 0x100000000;
+    });
+    const board = createPlayableBoard();
+    assertInitialBoard(board);
+    assertNoMatches(board);
+    assert.equal(hasLegalMove(board), true, `legal move for seed ${seed}`);
     t.mock.restoreAll();
   }
 });
