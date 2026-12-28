@@ -3,6 +3,7 @@ import styled, { keyframes } from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { WHEEL_PHRASES } from "../../utils/triviaBank";
+import { prefersReducedMotion } from "../../utils/motion";
 
 const SPIN_AMOUNTS = [
   200, 300, 400, 500, 600, 700, 800, 900, 1000, 1200, 1500, 2000, 2500, 0,
@@ -52,7 +53,8 @@ export default function WheelOfFortune() {
       const progress = Math.min(elapsed / duration, 1);
       const eased = 1 - Math.pow(1 - progress, 3);
       const cur = start + target * eased;
-      setAngle(cur);
+      // With reduced motion the wheel waits, then shows only where it stops.
+      if (progress === 1 || !prefersReducedMotion()) setAngle(cur);
       if (progress < 1) {
         animRef.current = requestAnimationFrame(animate);
       } else {

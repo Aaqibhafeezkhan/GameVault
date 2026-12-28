@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import { getScrollBehavior, prefersReducedMotion } from "../src/utils/motion.js";
+import {
+  getDecorativeFrame,
+  getScrollBehavior,
+  prefersReducedMotion,
+} from "../src/utils/motion.js";
 
 const browserWith = (matches) => ({
   matchMedia: (query) => ({ matches: query === "(prefers-reduced-motion: reduce)" && matches }),
@@ -12,6 +16,12 @@ test("scrolling follows the reduced-motion preference", () => {
   assert.equal(getScrollBehavior(browserWith(true)), "auto");
   assert.equal(prefersReducedMotion(browserWith(false)), false);
   assert.equal(getScrollBehavior(browserWith(false)), "smooth");
+});
+
+test("decorative motion stands still with reduced motion", () => {
+  assert.equal(getDecorativeFrame(42, browserWith(false)), 42);
+  assert.equal(getDecorativeFrame(42, browserWith(true)), 0);
+  assert.equal(getDecorativeFrame(42, undefined), 42);
 });
 
 test("the preference is read each time, so a change applies without a reload", () => {

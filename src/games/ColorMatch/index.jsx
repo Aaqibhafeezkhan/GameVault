@@ -212,5 +212,8 @@ const SSwatch = styled.div`
     border-color 100ms ease-out;
   &:hover {
     transform: scale(1.05);
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
   }
 `;

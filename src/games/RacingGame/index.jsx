@@ -3,6 +3,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useGameLoop } from "../../hooks/useGameLoop";
+import { getDecorativeFrame } from "../../utils/motion";
 
 const CANVAS_WIDTH = 480;
 const CANVAS_HEIGHT = 600;
@@ -105,7 +106,7 @@ function draw(ctx, state) {
   ctx.strokeStyle = "#e8e8f044";
   ctx.lineWidth = 4;
   ctx.setLineDash([40, 40]);
-  ctx.lineDashOffset = -state.scrollY;
+  ctx.lineDashOffset = -getDecorativeFrame(state.scrollY);
   for (let i = 1; i <= 2; i++) {
     const x = ROAD_X + i * (ROAD_W / 3);
     ctx.beginPath();
