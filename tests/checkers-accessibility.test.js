@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { createServer } from "vite";
@@ -346,4 +347,12 @@ test("Checkers pointer clicks still select and move pieces", async (t) => {
   assert.equal(pieceAt(1, 0).$player, BLACK);
   assert.equal(hasTurn("Your Turn (Red)"), true);
   assert.equal(live(), "Black moved. Red to move.");
+});
+
+
+test("semantic Checkers rows remain real grid containers", () => {
+  const source = readFileSync(new URL("../src/games/Checkers/index.jsx", import.meta.url), "utf8");
+  assert.match(source, /const SBoard = styled\.div`[\s\S]*?display: flex;[\s\S]*?flex-direction: column;/);
+  assert.match(source, /const SRow = styled\.div`[\s\S]*?display: grid;[\s\S]*?grid-template-columns: repeat/);
+  assert.doesNotMatch(source, /const SRow = styled\.div`\s*display: contents/);
 });
