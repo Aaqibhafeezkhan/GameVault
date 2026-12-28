@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { createServer } from "vite";
@@ -269,4 +270,13 @@ test("Word Search pointer selection still works alongside keyboard controls", as
   assert.equal(press("ArrowRight"), true);
   assert.equal(press(" "), true);
   assert.equal(status(), "Found AEI. 3 of 8 words found.");
+});
+
+
+test("semantic row wrappers use real grid containers instead of display: contents", () => {
+  const source = readFileSync(new URL("../src/games/WordSearch/index.jsx", import.meta.url), "utf8");
+  assert.match(source, /const SGrid = styled\.div`[\s\S]*?display: flex;[\s\S]*?flex-direction: column;/);
+  assert.match(source, /const SRow = styled\.div`[\s\S]*?display: grid;[\s\S]*?grid-template-columns: repeat/);
+  assert.doesNotMatch(source, /const SRow = styled\.div`\s*display: contents/);
+  assert.match(source, /role="row" aria-rowindex=\{r \+ 1\} \$cols=\{cols\} \$cell=\{cellSize\}/);
 });
