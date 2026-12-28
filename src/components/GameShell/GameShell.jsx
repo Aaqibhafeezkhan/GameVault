@@ -619,7 +619,7 @@ export default function GameShell({ title, children, instructions }) {
                     Resume Game
                   </SModalBtn>
                 </>
-              )
+              )}
             </SModal>
           </SModalOverlay>
         )}
