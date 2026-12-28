@@ -23,6 +23,14 @@ const SYMBOLS = [
   "⚽",
   "⚓",
   "⚑",
+  "☕",
+  "♟",
+  "☂",
+  "♜",
+  "♛",
+  "❄",
+  "☘",
+  "♨",
 ];
 
 export function buildDeck(gridSize, random = Math.random) {
