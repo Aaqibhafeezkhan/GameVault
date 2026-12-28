@@ -340,17 +340,18 @@ const SInfo = styled.div`
   color: ${theme.colors.text};
 `;
 const SBoard = styled.div`
-  display: grid;
-  grid-template-columns: repeat(${SIZE}, 40px);
+  display: flex;
+  flex-direction: column;
   border: 4px solid ${theme.colors.border};
   border-radius: ${theme.radius.sm};
   overflow: hidden;
+`;
+const SRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(${SIZE}, 40px);
   @media (min-width: 500px) {
     grid-template-columns: repeat(${SIZE}, 50px);
   }
-`;
-const SRow = styled.div`
-  display: contents;
 `;
 const SSquare = styled.div`
   width: 40px;
