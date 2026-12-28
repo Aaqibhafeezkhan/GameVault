@@ -249,21 +249,35 @@ export default function Connect4() {
         <SPlayerScore $color={PLAYER2_COLOR}>P2: {scores.P2}</SPlayerScore>
       </SScoreRow>
       <SGrid>
-        {[...Array(COLS)].map((_, c) => (
-          <SColBtn key={c} onClick={() => handleDrop(c)}>
-            ▼
-          </SColBtn>
-        ))}
-        {board.map((row, r) =>
-          row.map((cell, c) => (
-            <SDisc
-              key={`${r}-${c}`}
-              $player={cell}
-              $win={isWinCell(r, c)}
+        <SRow role="group" aria-label="Drop a disc">
+          {board[0].map((cell, c) => (
+            <SColBtn
+              key={c}
+              type="button"
+              aria-label={`Drop in column ${c + 1}`}
+              aria-disabled={cell !== EMPTY || undefined}
               onClick={() => handleDrop(c)}
-            />
-          )),
-        )}
+            >
+              ▼
+            </SColBtn>
+          ))}
+        </SRow>
+        <SBoard role="table" aria-label="Connect Four board">
+          {board.map((row, r) => (
+            <SRow key={r} role="row">
+              {row.map((cell, c) => (
+                <SDisc
+                  key={c}
+                  role="cell"
+                  aria-label={`Row ${r + 1}, column ${c + 1}: ${cell === P1 ? "Player 1" : cell === P2 ? "Player 2" : "empty"}`}
+                  $player={cell}
+                  $win={isWinCell(r, c)}
+                  onClick={() => handleDrop(c)}
+                />
+              ))}
+            </SRow>
+          ))}
+        </SBoard>
       </SGrid>
       {(winner || draw) && <SBtn onClick={reset}>New Game</SBtn>}
     </SWrapper>
@@ -319,12 +333,20 @@ const SStatus = styled.div`
 `;
 const SGrid = styled.div`
   display: grid;
-  grid-template-columns: repeat(${COLS}, 52px);
   gap: 4px;
   background: ${theme.colors.surfaceAlt};
   padding: 8px;
   border-radius: ${theme.radius.md};
   border: 1px solid ${theme.colors.border};
+`;
+const SBoard = styled.div`
+  display: grid;
+  gap: 4px;
+`;
+const SRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(${COLS}, 52px);
+  gap: 4px;
 `;
 const SColBtn = styled.button`
   height: 24px;
@@ -334,7 +356,11 @@ const SColBtn = styled.button`
   font-size: 0.7rem;
   cursor: pointer;
   transition: color 100ms;
-  &:hover {
+  &[aria-disabled="true"] {
+    cursor: default;
+    opacity: 0.6;
+  }
+  &:not([aria-disabled="true"]):hover {
     color: ${theme.colors.accent};
   }
 `;
