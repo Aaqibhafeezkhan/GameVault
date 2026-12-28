@@ -218,7 +218,7 @@ export default function WordSearch() {
             }}
           >
             {grid.map((row, r) => (
-              <SRow key={`row-${r}`} role="row" aria-rowindex={r + 1}>
+              <SRow key={`row-${r}`} role="row" aria-rowindex={r + 1} $cols={cols} $cell={cellSize}>
                 {row.map((letter, c) => {
                   const highlighted = isHighlighted(r, c);
                   const cellFound = isFound(r, c);
@@ -337,13 +337,15 @@ const SGridWrap = styled.div`
   max-width: 90vw;
 `;
 const SGrid = styled.div`
-  display: grid;
-  grid-template-columns: repeat(${(p) => p.$cols}, ${(p) => p.$cell}px);
+  display: flex;
+  flex-direction: column;
   gap: 2px;
   user-select: none;
 `;
 const SRow = styled.div`
-  display: contents;
+  display: grid;
+  grid-template-columns: repeat(${(p) => p.$cols}, ${(p) => p.$cell}px);
+  gap: 2px;
 `;
 const SCell = styled.div`
   width: ${(p) => p.$size}px;
