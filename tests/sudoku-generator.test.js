@@ -163,6 +163,16 @@ test('accepts integer clue counts from 22 through 81', () => {
   }
 });
 
+test('generated puzzles have exact counts and unique solutions for every supported clue count', () => {
+  for (let clues = 22; clues <= 81; clues += 1) {
+    const { puzzle, solution } = withSeededRandom(clues, () => generateSudoku(clues));
+    const label = `clues=${clues}`;
+    assertCompletedBoard(solution, `solution (${label})`);
+    assert.equal(puzzle.flat().filter(Boolean).length, clues, label);
+    assert.deepEqual(findSolutions(puzzle), [solution], label);
+  }
+});
+
 test('generated puzzles keep the documented { puzzle, solution } shape and clue count', () => {
   for (const clues of [22, 28, 36]) {
     const { puzzle, solution } = withSeededRandom(42, () => generateSudoku(clues));
