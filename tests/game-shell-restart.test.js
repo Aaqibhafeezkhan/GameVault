@@ -136,7 +136,8 @@ for (const { game, difficulty, cards, delays = [], prepare, activeInterval = fal
       }
     };
     Object.assign(globalThis, { window, document: new EventTarget(), HTMLElement: class {} });
-    t.mock.method(Math, "random", () => 0.5); // Keep adjacent pairs together.
+    // The memory deck chooses the last remaining index, keeping pairs adjacent.
+    t.mock.method(Math, "random", () => game === "MemoryGame" ? 1 - Number.EPSILON : 0.5);
     const timers = new Map();
     t.mock.method(globalThis, "setTimeout", (callback, delay, ...args) => {
       const handle = {};

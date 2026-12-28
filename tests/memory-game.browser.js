@@ -20,9 +20,9 @@ test("Memory Game keeps keyboard focus on a card when its match resolves", async
     if (msg.type() === "error") consoleErrors.push(msg.text());
   });
 
-  // Math.random() === 0.5 makes the deck shuffle comparator return 0, so the
-  // deck keeps its built order and matching pairs stay adjacent: Cards 1-2, 3-4, ...
-  await page.addInitScript(() => { Math.random = () => 0.5; });
+  // Choosing the last remaining index keeps every card in place:
+  // matching pairs stay adjacent (Cards 1-2, 3-4, ...).
+  await page.addInitScript(() => { Math.random = () => 1 - Number.EPSILON; });
 
   await page.goto(server.resolvedUrls.local[0] + "#/game/memory-game");
   await page.getByRole("button", { name: /^Easy/ }).click();
@@ -92,7 +92,7 @@ test("Memory Game keeps its grid usable without horizontal overflow at mobile an
 
   const page = await browser.newPage({ viewport: { width: 375, height: 900 } });
   t.after(() => page.close());
-  await page.addInitScript(() => { Math.random = () => 0.5; });
+  await page.addInitScript(() => { Math.random = () => 1 - Number.EPSILON; });
   await page.goto(server.resolvedUrls.local[0] + "#/game/memory-game");
   await page.getByRole("button", { name: /^Easy/ }).click();
 
