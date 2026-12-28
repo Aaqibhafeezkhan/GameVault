@@ -1,3 +1,5 @@
+import { DEFAULT_VOLUME, normalizeVolume } from "./volume.js";
+
 const BACKUP_SCHEMA = "gamevault.progress";
 const BACKUP_VERSION = 1;
 const HISTORY_LIMIT = 10;
@@ -71,6 +73,7 @@ export function createProgressBackup(storage, games) {
       soundEnabled: readBoolean(storage, "gv_sound_enabled", true),
       pauseOnFocusLoss: readBoolean(storage, "gv_pause_on_focus_loss", true),
       highContrast: readBoolean(storage, "gv_high_contrast", false),
+      masterVolume: normalizeVolume(readJson(storage, "gv_master_volume", DEFAULT_VOLUME)),
     },
   }, null, 2);
 }
@@ -126,7 +129,8 @@ export function validateProgressBackup(input, games) {
   }
   if (typeof preferences.soundEnabled !== "boolean"
     || typeof preferences.pauseOnFocusLoss !== "boolean"
-    || (preferences.highContrast !== undefined && typeof preferences.highContrast !== "boolean")) {
+    || (preferences.highContrast !== undefined && typeof preferences.highContrast !== "boolean")
+    || (preferences.masterVolume !== undefined && !Number.isFinite(preferences.masterVolume))) {
     return { ok: false, error: "A saved preference is invalid." };
   }
 
@@ -143,6 +147,8 @@ export function validateProgressBackup(input, games) {
       soundEnabled: preferences.soundEnabled,
       pauseOnFocusLoss: preferences.pauseOnFocusLoss,
       highContrast: preferences.highContrast === true,
+      // Older backups have no volume. Numbers outside 0 to 100 are moved into that range.
+      masterVolume: normalizeVolume(preferences.masterVolume),
     },
   };
 }
@@ -157,6 +163,7 @@ export function applyProgressBackup(input, storage, games) {
     ["gv_sound_enabled", JSON.stringify(value.soundEnabled)],
     ["gv_pause_on_focus_loss", JSON.stringify(value.pauseOnFocusLoss)],
     ["gv_high_contrast", JSON.stringify(value.highContrast)],
+    ["gv_master_volume", JSON.stringify(value.masterVolume)],
   ]);
   for (const game of games) {
     writes.set("gv_best_" + game.title, value.bestScores[game.title] === undefined ? null : JSON.stringify(value.bestScores[game.title]));

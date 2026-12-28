@@ -49,3 +49,42 @@ export function recordCompletedRun(title, score, storage) {
   }
   return history;
 }
+
+function csvField(value) {
+  const text = String(value);
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
+
+// Local time, like the list on screen, in a form that spreadsheets read as a date.
+function csvDateTime(completedAt) {
+  const date = new Date(completedAt);
+  const pad = (number, length = 2) => String(number).padStart(length, "0");
+  const day = [pad(date.getFullYear(), 4), pad(date.getMonth() + 1), pad(date.getDate())].join("-");
+  const time = [date.getHours(), date.getMinutes(), date.getSeconds()].map((part) => pad(part)).join(":");
+  return `${day} ${time}`;
+}
+
+export function recentRunsToCsv(title, runs) {
+  return [
+    ["Game", "Score", "Completed (local time)"],
+    ...runs.map(({ score, completedAt }) => [title, score, csvDateTime(completedAt)]),
+  ].map((row) => `${row.map(csvField).join(",")}\r\n`).join("");
+}
+
+// Returns false when there is nothing to export or the browser refuses the download.
+export function downloadRecentRuns(title, runs) {
+  if (!runs?.length) return false;
+  try {
+    const url = URL.createObjectURL(new Blob([recentRunsToCsv(title, runs)], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "game"}-recent-runs.csv`;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
