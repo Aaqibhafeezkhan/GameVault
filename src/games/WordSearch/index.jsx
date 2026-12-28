@@ -4,61 +4,7 @@ import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { WORD_SEARCH_WORDS } from "../../utils/wordBank";
 import { useTimer } from "../../hooks/useTimer";
-
-const GRID_SIZES = { Easy: 10, Medium: 12, Hard: 15 };
-const DIRECTIONS = [
-  [0, 1],
-  [1, 0],
-  [1, 1],
-  [1, -1],
-  [0, -1],
-  [-1, 0],
-  [-1, -1],
-  [-1, 1],
-];
-
-function buildGrid(size, words) {
-  const grid = Array.from({ length: size }, () => Array(size).fill(""));
-  const placements = [];
-
-  for (const word of words) {
-    let placed = false;
-    for (let tries = 0; tries < 100 && !placed; tries++) {
-      const [dr, dc] =
-        DIRECTIONS[Math.floor(Math.random() * DIRECTIONS.length)];
-      const row = Math.floor(Math.random() * size);
-      const col = Math.floor(Math.random() * size);
-      const cells = [];
-      let valid = true;
-      for (let i = 0; i < word.length; i++) {
-        const r = row + dr * i,
-          c = col + dc * i;
-        if (r < 0 || r >= size || c < 0 || c >= size) {
-          valid = false;
-          break;
-        }
-        if (grid[r][c] && grid[r][c] !== word[i]) {
-          valid = false;
-          break;
-        }
-        cells.push([r, c]);
-      }
-      if (valid) {
-        cells.forEach(([r, c], i) => (grid[r][c] = word[i]));
-        placements.push({ word, cells });
-        placed = true;
-      }
-    }
-  }
-
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if (!grid[r][c])
-        grid[r][c] = String.fromCharCode(65 + Math.floor(Math.random() * 26));
-    }
-  }
-  return { grid, placements };
-}
+import { GRID_SIZES, generateRound } from "./generator";
 
 export default function WordSearch() {
   const [difficulty, setDifficulty] = useState(null);
@@ -76,11 +22,14 @@ export default function WordSearch() {
       const size = GRID_SIZES[diff];
       const wordList =
         WORD_SEARCH_WORDS[Math.floor(Math.random() * WORD_SEARCH_WORDS.length)];
-      const { grid, placements } = buildGrid(size, wordList);
+      const { grid, placements, words: placedWords } = generateRound(
+        size,
+        wordList,
+      );
       setDifficulty(diff);
       setGrid(grid);
       setPlacements(placements);
-      setWords(wordList);
+      setWords(placedWords);
       setFound([]);
       setSelecting([]);
       setScore(0);
@@ -103,13 +52,14 @@ export default function WordSearch() {
           setFound(newFound);
           const pts = Math.max(0, 1000 - elapsed * 10);
           setScore((s) => s + pts);
-          if (newFound.length === words.length) setGameOver(true);
+          if (placements.length > 0 && newFound.length === placements.length)
+            setGameOver(true);
           return true;
         }
       }
       return false;
     },
-    [grid, placements, found, elapsed, words, setScore, setGameOver],
+    [grid, placements, found, elapsed, setScore, setGameOver],
   );
 
   const isHighlighted = (r, c) =>
