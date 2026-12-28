@@ -133,13 +133,14 @@ Players can ask their system to reduce motion (`prefers-reduced-motion: reduce`)
 - `src/styles/GlobalStyle.js` shortens every CSS animation and transition to almost zero, including those inside games, and turns off smooth scrolling.
 - The catalog and `GameShell` keep color, border, and focus changes but do not move controls or cards on hover.
 
-For scrolling started from JavaScript, use `getScrollBehavior()` from `src/utils/motion.js`. If a hover style moves an element, set `transform: none` for it inside a `prefers-reduced-motion: reduce` media query.
+For scrolling started from JavaScript, use `getScrollBehavior()` from `src/utils/motion.js`. For decorative motion drawn on a canvas, such as a scrolling background, pass its frame count through `getDecorativeFrame()` when drawing. For anything else, check `prefersReducedMotion()` at the moment you draw, so that a changed preference applies right away. Never use these to change game rules, speed, or timing. If a hover style moves an element, set `transform: none` for it inside a `prefers-reduced-motion: reduce` media query.
 
 Some game motion is essential and stays on because the game cannot be played or understood without it:
 
 - Movement drawn by a game loop, such as Snake, Pong, and Breakout.
 - Timed cues that carry information, such as the lit buttons in Simon Says, the digits in Number Memory, and the moles in Whack-a-Mole. Only their CSS easing is shortened; their timing does not change.
-- The wheel in Wheel of Fortune, which turns to the segment that decides the spin.
+
+The wheel in Wheel of Fortune does not turn visibly with reduced motion. The spin takes the same time, and then the wheel shows the segment where it stopped.
 
 Do not put information only in a CSS animation, because it will not be visible with reduced motion.
 

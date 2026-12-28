@@ -3,6 +3,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useGameLoop } from "../../hooks/useGameLoop";
+import { getDecorativeFrame } from "../../utils/motion";
 import { useTimer } from "../../hooks/useTimer";
 
 const CANVAS_WIDTH = 480;
@@ -120,11 +121,12 @@ export default function CatchButterfly() {
       }
     }
 
+    const backgroundFrame = getDecorativeFrame(frameRef.current);
     ctx.fillStyle = "#0a1a0a";
     ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
     for (let x = 0; x < CANVAS_WIDTH; x += 40)
       for (let y = 0; y < CANVAS_HEIGHT; y += 40) {
-        ctx.fillStyle = `rgba(62,240,161,${0.03 + Math.sin(x * 0.1 + frameRef.current * 0.01) * 0.02})`;
+        ctx.fillStyle = `rgba(62,240,161,${0.03 + Math.sin(x * 0.1 + backgroundFrame * 0.01) * 0.02})`;
         ctx.fillRect(x, y, 38, 38);
       }
     for (const bf of butterfliesRef.current) drawBF(ctx, bf, frameRef.current);

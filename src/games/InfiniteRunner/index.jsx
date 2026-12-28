@@ -3,6 +3,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useGameLoop } from "../../hooks/useGameLoop";
+import { getDecorativeFrame } from "../../utils/motion";
 
 const CANVAS_WIDTH = 480;
 const CANVAS_HEIGHT = 600;
@@ -119,10 +120,11 @@ function draw(ctx, state) {
   ctx.fillStyle = "#0a0a0f";
   ctx.fillRect(0, 0, CANVAS_WIDTH, CANVAS_HEIGHT);
 
+  const backgroundFrame = getDecorativeFrame(state.frame);
   for (let x = 0; x < CANVAS_WIDTH; x += 80) {
-    const bx = (x - state.frame * 0.5) % (CANVAS_WIDTH + 80);
+    const bx = (x - backgroundFrame * 0.5) % (CANVAS_WIDTH + 80);
     ctx.fillStyle = "#1a1a2e";
-    ctx.fillRect(bx, 20 + Math.sin(x * 0.03 + state.frame * 0.01) * 30, 40, 80);
+    ctx.fillRect(bx, 20 + Math.sin(x * 0.03 + backgroundFrame * 0.01) * 30, 40, 80);
   }
 
   const hasGap = state.obstacles.some(
@@ -164,7 +166,8 @@ function draw(ctx, state) {
   }
 
   const { runner } = state;
-  const legPhase = Math.sin(runner.frame * 0.3) * (runner.onGround ? 8 : 0);
+  const legPhase =
+    Math.sin(getDecorativeFrame(runner.frame) * 0.3) * (runner.onGround ? 8 : 0);
   ctx.fillStyle = "#7c5cfc";
   ctx.fillRect(runner.x, runner.y, RUNNER_W, RUNNER_H);
   ctx.fillStyle = "#e8e8f0";

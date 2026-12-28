@@ -189,6 +189,9 @@ const SGem = styled.button`
   transition: transform 100ms ease-out;
   &:hover {
     transform: scale(1.1);
+    @media (prefers-reduced-motion: reduce) {
+      transform: none;
+    }
   }
   &:focus-visible {
     outline: 2px dashed #fff;
