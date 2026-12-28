@@ -59,15 +59,7 @@ test("Memory deck keeps every original card once on each difficulty", () => {
 
     const symbolCounts = new Map();
     shuffled.forEach(({ sym }) => symbolCounts.set(sym, (symbolCounts.get(sym) || 0) + 1));
-    if (size < 8) {
-      assert.equal(symbolCounts.size, size * size / 2);
-      assert.ok([...symbolCounts.values()].every((count) => count === 2));
-    } else {
-      // Hard already reuses eight symbols after exhausting the 24-symbol
-      // catalog; retain its existing card identities and matching behavior.
-      assert.equal(symbolCounts.size, 24);
-      assert.equal([...symbolCounts.values()].filter((count) => count === 4).length, 8);
-      assert.equal([...symbolCounts.values()].filter((count) => count === 2).length, 16);
-    }
+    assert.equal(symbolCounts.size, size * size / 2);
+    assert.ok([...symbolCounts.values()].every((count) => count === 2));
   }
 });
