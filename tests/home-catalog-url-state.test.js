@@ -144,3 +144,11 @@ test("HomePage restores catalog state from the URL and syncs changes back", asyn
   assert.match(source, /updateCatalogState\(\{ sortMode: e\.target\.value \}\)/);
   assert.match(source, /setDifficulty\(urlState\.difficulty\)/);
 });
+
+test("personal best sort round-trips through the shareable URL without saving scores", () => {
+  const state = { search: "fruit", category: "Favorites", difficulty: "Easy", sortMode: "personal-best" };
+  const params = serializeCatalogUrlState(state, CATEGORIES, undefined, DIFFICULTIES);
+  assert.equal(params.get("sort"), "personal-best");
+  assert.deepEqual(parseCatalogUrlState(params, CATEGORIES, DIFFICULTIES), state);
+  assert.deepEqual([...params.keys()].sort(), ["category", "difficulty", "search", "sort"]);
+});
