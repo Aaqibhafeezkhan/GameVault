@@ -99,13 +99,13 @@ for (const { game, difficulty, cards, delays = [], prepare, activeInterval = fal
   { game: "WordScramble", difficulty: /^Easy /, delays: [1200], prepare: ({ type, press }) => { type("test"); press("Go"); } },
   { game: "SimonColor", difficulty: "Start", delays: [600] },
   { game: "SimonColor", difficulty: "Start", delays: [500], prepare: ({ advance }) => advance(600) },
-  { game: "ReactionTest", delays: [800], prepare: ({ tiles, advance }) => {
-    act(() => tiles()[0].props.onClick());
+  { game: "ReactionTest", delays: [800], prepare: ({ press, advance }) => {
+    press("Reaction test ready. Activate to start.");
     advance(2500);
-    act(() => tiles()[0].props.onClick());
+    press("React now!");
   } },
   { game: "ColorMatch", difficulty: "Easy", delays: [700], prepare: ({ tiles }) => act(() => tiles()[0].props.onClick()) },
-  { game: "ReactionTest", delays: [500], prepare: ({ tiles }) => { act(() => tiles()[0].props.onClick()); act(() => tiles()[0].props.onClick()); } },
+  { game: "ReactionTest", delays: [500], prepare: ({ press }) => { press("Reaction test ready. Activate to start."); press("Round 1 of 5. Wait for the signal."); } },
 ]) {
   const timing = activeInterval ? "active countdown" : `${delays.join(", ")} ms`;
   test(`GameShell restart cancels pending ${game} timers (${timing}, ${restart})`, async (t) => {
