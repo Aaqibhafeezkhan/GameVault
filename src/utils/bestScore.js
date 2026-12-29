@@ -40,3 +40,13 @@ export function recordBestScore(title, score, storage) {
   }
   return candidate;
 }
+
+export function resetBestScore(title, storage) {
+  try {
+    const store = storage ?? window.localStorage;
+    store.removeItem(bestScoreKey(title));
+    return true;
+  } catch {
+    return false;
+  }
+}

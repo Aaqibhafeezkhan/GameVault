@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { bestScoreKey, getStoredBest, recordBestScore } from '../src/utils/bestScore.js';
+import { bestScoreKey, getStoredBest, recordBestScore, resetBestScore } from '../src/utils/bestScore.js';
 
 function memoryStorage() {
   const entries = new Map();
@@ -11,6 +11,7 @@ function memoryStorage() {
       entries.set(key, value);
       writes.push([key, value]);
     },
+    removeItem: key => entries.delete(key),
     writes,
   };
 }
@@ -55,4 +56,16 @@ test('unavailable storage never blocks play or writes over an unread record', ()
   };
   assert.equal(recordBestScore('Snake', 100, fullStorage), 100);
   assert.equal(getStoredBest('Snake', fullStorage), 80);
+});
+
+test('resetBestScore removes only one game record and reports storage failures', () => {
+  const storage = memoryStorage();
+  recordBestScore('Snake', 80, storage);
+  recordBestScore('Maze', 25, storage);
+  assert.equal(resetBestScore('Snake', storage), true);
+  assert.equal(getStoredBest('Snake', storage), 0);
+  assert.equal(getStoredBest('Maze', storage), 25);
+
+  const blocked = { getItem: () => '80', removeItem() { throw new Error('storage blocked'); } };
+  assert.equal(resetBestScore('Snake', blocked), false);
 });
