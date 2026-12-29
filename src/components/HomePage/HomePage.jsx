@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useRef } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { gamesData } from "../../data/gamesData";
@@ -7,7 +7,8 @@ import { getStoredBest } from "../../utils/bestScore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
 import { pickRandomGame } from "./catalogRandom";
-import { filterGames } from "./catalogFilter";
+import { filterGames, getDifficulties, RECENT_ACTIVITY_FILTERS } from "./catalogFilter";
+import { parseCatalogUrlState, serializeCatalogUrlState } from "./catalogUrlState.js";
 import ProgressBackup from "./ProgressBackup";
 
 const CATEGORIES = [
@@ -20,6 +21,7 @@ const CATEGORIES = [
   "Reflex",
   "Strategy",
 ];
+const DIFFICULTIES = getDifficulties(gamesData);
 const DIFFICULTY_COLORS = {
   Easy: theme.colors.success,
   Medium: theme.colors.warning,
@@ -28,21 +30,61 @@ const DIFFICULTY_COLORS = {
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const [search, setSearch] = useState("");
+  const [searchParams, setSearchParams] = useSearchParams();
+  // Restore the shareable catalog view (search/category/difficulty/sort) from the URL on
+  // load; favorites and recently-played data stay in local storage only.
+  const [initialUrlState] = useState(() =>
+    parseCatalogUrlState(searchParams, CATEGORIES, DIFFICULTIES),
+  );
+  const lastWrittenParamsRef = useRef(searchParams.toString());
+  const [search, setSearch] = useState(initialUrlState.search);
   const searchInputRef = useRef(null);
-  const [category, setCategory] = useState("All");
-  const [sortMode, setSortMode] = useState(SORT_MODES.DEFAULT);
+  const [category, setCategory] = useState(initialUrlState.category);
+  const [difficulty, setDifficulty] = useState(initialUrlState.difficulty);
+  const [sortMode, setSortMode] = useState(initialUrlState.sortMode);
+  const [recentActivity, setRecentActivity] = useState(initialUrlState.recentActivity);
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
-  const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
+  const recentGames = [...new Map((Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean).map(game => [game.slug, game])).values()];
   const recentSlugs = recentGames.map(game => game.slug);
   const recentSlugKey = recentSlugs.join("|");
 
   const filtered = useMemo(() => {
-    const matches = filterGames(gamesData, { search, category, favoriteSlugs });
+    const matches = filterGames(gamesData, { search, category, difficulty, favoriteSlugs, recentActivity, recentSlugs });
     return sortGames(matches, sortMode, recentSlugs);
-  }, [search, category, sortMode, favoriteSlugs.join("|"), recentSlugKey]);
+  }, [search, category, difficulty, sortMode, recentActivity, favoriteSlugs.join("|"), recentSlugKey]);
+
+  // Keep the URL in step with the catalog view so it can be shared or
+  // reloaded. Search typing replaces the current history entry; category and
+  // sort changes push a new one, so Back/Forward restores the previous view.
+  const updateCatalogState = (patch, { replace = false } = {}) => {
+    const nextState = { search, category, difficulty, sortMode, recentActivity, ...patch };
+    setSearch(nextState.search);
+    setCategory(nextState.category);
+    setDifficulty(nextState.difficulty);
+    setSortMode(nextState.sortMode);
+    setRecentActivity(nextState.recentActivity);
+    const nextParams = serializeCatalogUrlState(nextState, CATEGORIES, searchParams, DIFFICULTIES);
+    if (nextParams.toString() !== searchParams.toString()) {
+      lastWrittenParamsRef.current = nextParams.toString();
+      setSearchParams(nextParams, { replace });
+    }
+  };
+
+  // Restore the catalog view when the URL changes outside our own writes,
+  // e.g. browser Back/Forward navigation or a pasted shared link.
+  useEffect(() => {
+    const paramsString = searchParams.toString();
+    if (paramsString === lastWrittenParamsRef.current) return;
+    lastWrittenParamsRef.current = paramsString;
+    const urlState = parseCatalogUrlState(searchParams, CATEGORIES, DIFFICULTIES);
+    setSearch(urlState.search);
+    setCategory(urlState.category);
+    setDifficulty(urlState.difficulty);
+    setSortMode(urlState.sortMode);
+    setRecentActivity(urlState.recentActivity);
+  }, [searchParams]);
 
   useEffect(() => {
     const handleCatalogShortcut = (event) => {
@@ -74,23 +116,24 @@ export default function HomePage() {
         search
       ) {
         event.preventDefault();
-        setSearch("");
+        updateCatalogState({ search: "" }, { replace: true });
         searchInputRef.current?.focus();
       }
     };
 
     window.addEventListener("keydown", handleCatalogShortcut);
     return () => window.removeEventListener("keydown", handleCatalogShortcut);
-  }, [search]);
+  }, [search, category, difficulty, sortMode, recentActivity, searchParams]);
 
   const clearSearch = () => {
-    setSearch("");
+    updateCatalogState({ search: "" }, { replace: true });
     searchInputRef.current?.focus();
   };
 
-  const resetFilters = () => { setSearch(""); setCategory("All"); setSortMode(SORT_MODES.DEFAULT); };
+  const resetFilters = () =>
+    updateCatalogState({ search: "", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT, recentActivity: RECENT_ACTIVITY_FILTERS.ALL });
 
-  // Picks only from the current filtered results, so search/category/sort
+  // Picks only from the current filtered results, so search/category/difficulty/sort
   // are respected; does nothing when there are no results.
   const surpriseMe = () => {
     const game = pickRandomGame(filtered);
@@ -122,7 +165,10 @@ export default function HomePage() {
             aria-label="Search games"
             aria-keyshortcuts="/"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              const value = e.target.value;
+              updateCatalogState({ search: value }, { replace: true });
+            }}
           />
           {search ? (
             <SSearchClear type="button" aria-label="Clear search" onClick={clearSearch}>
@@ -140,24 +186,42 @@ export default function HomePage() {
               $active={category === cat}
               $color={theme.categories[cat] || theme.colors.accent}
               aria-pressed={category === cat}
-              onClick={() => setCategory(cat)}
+              onClick={() => updateCatalogState({ category: cat })}
             >
               {cat}
             </SFilterBtn>
           ))}
         </SFilterRow>
         <SSortRow>
+          <SSortLabel htmlFor="game-difficulty">Difficulty</SSortLabel>
+          <SSortSelect
+            id="game-difficulty"
+            value={difficulty}
+            onChange={(e) => updateCatalogState({ difficulty: e.target.value })}
+          >
+            {DIFFICULTIES.map((level) => <option key={level} value={level}>{level}</option>)}
+          </SSortSelect>
           <SSortLabel htmlFor="game-sort">Sort games</SSortLabel>
           <SSortSelect
             id="game-sort"
             value={sortMode}
-            onChange={(e) => setSortMode(e.target.value)}
+            onChange={(e) => updateCatalogState({ sortMode: e.target.value })}
           >
             <option value={SORT_MODES.DEFAULT}>Default order</option>
             <option value={SORT_MODES.TITLE}>Title (A–Z)</option>
             <option value={SORT_MODES.DIFFICULTY}>Difficulty (Easy to Hard)</option>
             <option value={SORT_MODES.RECENTLY_PLAYED}>Recently played</option>
             <option value={SORT_MODES.RECENTLY_ADDED}>Recently added</option>
+          </SSortSelect>
+          <SSortLabel htmlFor="game-recent-activity">Recent activity</SSortLabel>
+          <SSortSelect
+            id="game-recent-activity"
+            value={recentActivity}
+            onChange={(e) => updateCatalogState({ recentActivity: e.target.value })}
+          >
+            <option value={RECENT_ACTIVITY_FILTERS.ALL}>All games</option>
+            <option value={RECENT_ACTIVITY_FILTERS.IN_RECENT}>In recent games</option>
+            <option value={RECENT_ACTIVITY_FILTERS.NOT_IN_RECENT}>Not in recent games</option>
           </SSortSelect>
         </SSortRow>
       </SControls>
@@ -177,7 +241,7 @@ export default function HomePage() {
           >
             🎲 Surprise me
           </SSurprise>
-          {(search || category !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
+          {(search || category !== "All" || difficulty !== "All" || sortMode !== SORT_MODES.DEFAULT || recentActivity !== RECENT_ACTIVITY_FILTERS.ALL) && <SClear onClick={resetFilters}>Reset filters</SClear>}
         </SResultsActions>
       </SResultsBar>
 
@@ -621,6 +685,8 @@ const SRecentLink = styled(Link)`
 `;
 
 const SCardTop = styled.div`
+  /* Keeps the title and badge clear of the favorite button. */
+  padding-right: 38px;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -628,7 +694,6 @@ const SCardTop = styled.div`
 `;
 
 const SCardTitle = styled.h2`
-  padding-right: 2.2rem;
   font-family: ${theme.font.display};
   font-weight: 650;
   font-size: 1.05rem;
