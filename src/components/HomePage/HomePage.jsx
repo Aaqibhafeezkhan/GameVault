@@ -47,12 +47,13 @@ export default function HomePage() {
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
   const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
   const recentSlugs = recentGames.map(game => game.slug);
-  const recentSlugKey = recentSlugs.join("|");
-
-  const filtered = useMemo(() => {
-    const matches = filterGames(gamesData, { search, category, difficulty, favoriteSlugs });
-    return sortGames(matches, sortMode, recentSlugs);
-  }, [search, category, difficulty, sortMode, favoriteSlugs.join("|"), recentSlugKey]);
+  const matches = useMemo(
+    () => filterGames(gamesData, { search, category, difficulty, favoriteSlugs }),
+    [search, category, difficulty, favoriteSlugs.join("|")],
+  );
+  // Score records are local, not catalog state. Read them when sorting the
+  // rendered view so a rerender cannot retain a stale memoized score order.
+  const filtered = sortGames(matches, sortMode, recentSlugs);
 
   // Keep the URL in step with the catalog view so it can be shared or
   // reloaded. Search typing replaces the current history entry; category and
@@ -209,6 +210,7 @@ export default function HomePage() {
             <option value={SORT_MODES.DIFFICULTY}>Difficulty (Easy to Hard)</option>
             <option value={SORT_MODES.RECENTLY_PLAYED}>Recently played</option>
             <option value={SORT_MODES.RECENTLY_ADDED}>Recently added</option>
+            <option value={SORT_MODES.PERSONAL_BEST}>Personal best</option>
           </SSortSelect>
         </SSortRow>
       </SControls>
