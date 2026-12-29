@@ -3,10 +3,10 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
-import { getStoredBest, recordBestScore } from "../../utils/bestScore";
+import { getStoredBest, recordBestScore, resetBestScore as resetStoredBest } from "../../utils/bestScore";
 import { DEFAULT_VOLUME, normalizeVolume } from "../../utils/volume";
 import { getAudioContextClass } from "../../utils/webAudio";
-import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
+import { clearRecentRuns, downloadRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
 
 const GameShellContext = createContext(null);
 
@@ -59,6 +59,7 @@ export default function GameShell({ title, children, instructions }) {
   const [historyView, setHistoryView] = useState(null);
   const historyOpen = historyView !== null;
   const confirmingClear = Boolean(historyView?.confirming);
+  const confirmingReset = Boolean(historyView?.confirmingReset);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
   const [storedVolume, setStoredVolume] = useLocalStorage("gv_master_volume", DEFAULT_VOLUME);
@@ -128,7 +129,7 @@ export default function GameShell({ title, children, instructions }) {
     setHistoryView(null);
   }, []);
 
-  const openHistory = () => setHistoryView({ runs: getRecentRuns(title), confirming: false, error: "" });
+  const openHistory = () => setHistoryView({ runs: getRecentRuns(title), confirming: false, confirmingReset: false, error: "" });
 
   const clearHistory = () => {
     const cleared = clearRecentRuns(title);
@@ -136,7 +137,18 @@ export default function GameShell({ title, children, instructions }) {
     setHistoryView((view) => ({
       runs: cleared ? [] : view.runs,
       confirming: false,
+      confirmingReset: false,
       error: cleared ? "" : "Run history could not be cleared.",
+    }));
+  };
+
+  const resetBest = () => {
+    const reset = resetStoredBest(title);
+    if (reset) setBest(0);
+    setHistoryView((view) => ({
+      ...view,
+      confirmingReset: false,
+      error: reset ? "" : "Best score could not be reset.",
     }));
   };
 
@@ -291,7 +303,7 @@ export default function GameShell({ title, children, instructions }) {
       }
       if (event.key === "Escape" && historyOpen) {
         event.preventDefault();
-        setHistoryView((view) => view?.confirming ? { ...view, confirming: false } : null);
+        setHistoryView((view) => (view?.confirming || view?.confirmingReset) ? { ...view, confirming: false, confirmingReset: false } : null);
         return;
       }
       if (event.key !== "Tab" || !modalRef.current) return;
@@ -324,7 +336,7 @@ export default function GameShell({ title, children, instructions }) {
       const target = returnFocusRef.current;
       if (typeof HTMLElement !== "undefined" && target instanceof HTMLElement && target.isConnected) target.focus();
     };
-  }, [modalOpen, confirmExitOpen, historyOpen, confirmingClear]);
+  }, [modalOpen, confirmExitOpen, historyOpen, confirmingClear, confirmingReset]);
 
   const toggleFullscreen = useCallback(() => {
     if (!fullscreenSupported) return;
@@ -565,6 +577,20 @@ export default function GameShell({ title, children, instructions }) {
                     </SModalBtn>
                   </SModalActions>
                 </>
+              ) : confirmingReset ? (
+                <>
+                  <SPausedTitle id="game-shell-dialog-title">Reset best score?</SPausedTitle>
+                  <SPausedText>This removes the saved best score for {title}. Your recent runs are kept.</SPausedText>
+                  {historyView.error && <SPausedText role="alert">{historyView.error}</SPausedText>}
+                  <SModalActions data-contrast-controls>
+                    <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirmingReset: false, error: "" }))}>
+                      Keep best score
+                    </SModalBtn>
+                    <SModalBtn type="button" onClick={resetBest}>
+                      Yes, reset it
+                    </SModalBtn>
+                  </SModalActions>
+                </>
               ) : confirmingClear ? (
                 <>
                   <SPausedTitle id="game-shell-dialog-title">Clear run history?</SPausedTitle>
@@ -600,10 +626,15 @@ export default function GameShell({ title, children, instructions }) {
                         <SModalBtn type="button" $secondary onClick={exportHistory}>
                           Export CSV
                         </SModalBtn>
-                        <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: true, error: "" }))}>
+                        <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: true, confirmingReset: false, error: "" }))}>
                           Clear history
                         </SModalBtn>
                       </>
+                    )}
+                    {best > 0 && (
+                      <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirmingReset: true, confirming: false, error: "" }))}>
+                        Reset best score
+                      </SModalBtn>
                     )}
                   </SModalActions>
                 </>
