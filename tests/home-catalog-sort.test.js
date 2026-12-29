@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { SORT_MODES, sortGames } from "../src/components/HomePage/catalogSort.js";
+import { filterGames } from "../src/components/HomePage/catalogFilter.js";
+import { bestScoreKey } from "../src/utils/bestScore.js";
 
 const games = [
   { slug: "zebra-puzzle", title: "Zebra Puzzle", difficulty: "Hard", category: "Puzzle", description: "stripes" },
@@ -102,8 +104,9 @@ test("HomePage exposes a labeled sort control defaulting to the current order", 
   assert.match(source, />Title \(A–Z\)<\/option>/);
   assert.match(source, />Difficulty \(Easy to Hard\)<\/option>/);
   assert.match(source, />Recently played<\/option>/);
+  assert.match(source, />Personal best<\/option>/);
   // Sorting runs on the already-filtered list, and reset restores default.
-  assert.match(source, /return sortGames\(matches, sortMode, recentSlugs\);/);
+  assert.match(source, /const filtered = sortGames\(matches, sortMode, recentSlugs\);/);
   assert.match(source, /sortMode: SORT_MODES\.DEFAULT/);
 });
 
@@ -120,4 +123,59 @@ test("recently added sorts newest first, breaking ties by title and putting unkn
     [entries[3], entries[2], entries[1], entries[4], entries[0]]);
   assert.deepEqual(entries, original);
   assert.deepEqual(sortGames([], SORT_MODES.RECENTLY_ADDED), []);
+});
+
+test("personal best puts higher scores first, keeps ties and unscored games stable, and reads once per game", () => {
+  const entries = [
+    games[0],
+    games[1],
+    games[2],
+    games[3],
+    games[4],
+    { slug: "bad", title: "Bad Score" },
+    { slug: "negative", title: "Negative Score" },
+  ];
+  const before = [...entries];
+  const scores = new Map([
+    [bestScoreKey("Zebra Puzzle"), "0"],
+    [bestScoreKey("apple match"), "70"],
+    [bestScoreKey("Minesweeper"), '"100"'],
+    [bestScoreKey("Banana Sort"), "70"],
+    [bestScoreKey("Bad Score"), "{not JSON"],
+    [bestScoreKey("Negative Score"), "-2"],
+  ]);
+  const reads = [];
+  const storage = { getItem(key) { reads.push(key); return scores.get(key) ?? null; } };
+
+  assert.deepEqual(
+    sortGames(entries, SORT_MODES.PERSONAL_BEST, [], storage),
+    [entries[2], entries[1], entries[3], entries[0], entries[4], entries[5], entries[6]],
+  );
+  assert.deepEqual(entries, before);
+  assert.deepEqual(reads, entries.map((game) => bestScoreKey(game.title)));
+  assert.deepEqual(sortGames([], SORT_MODES.PERSONAL_BEST, [], storage), []);
+});
+
+test("personal best preserves input order when score storage is inaccessible", () => {
+  const storage = { getItem() { throw new Error("storage blocked"); } };
+  const output = sortGames(games, SORT_MODES.PERSONAL_BEST, [], storage);
+  assert.deepEqual(output, games);
+  assert.notEqual(output, games);
+});
+
+test("personal best orders only search, category, difficulty and Favorites matches", () => {
+  const storage = { getItem(key) {
+    return ({
+      [bestScoreKey("Zebra Puzzle")]: "1000",
+      [bestScoreKey("apple match")]: "4",
+      [bestScoreKey("Banana Sort")]: "7",
+      [bestScoreKey("Minesweeper")]: "2000",
+    })[key] ?? null;
+  } };
+  const matches = filterGames(games, { search: "fruit", category: "Puzzle", difficulty: "Easy" });
+  assert.deepEqual(sortGames(matches, SORT_MODES.PERSONAL_BEST, [], storage), [games[3], games[1]]);
+  const favorites = filterGames(games, {
+    search: "fruit", category: "Favorites", difficulty: "Easy", favoriteSlugs: ["apple-match"],
+  });
+  assert.deepEqual(sortGames(favorites, SORT_MODES.PERSONAL_BEST, [], storage), [games[1]]);
 });
