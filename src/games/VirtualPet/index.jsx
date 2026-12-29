@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
-import styled, { keyframes } from "styled-components";
+import styled, { css, keyframes } from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
@@ -30,6 +30,27 @@ export default function VirtualPet() {
   const [anim, setAnim] = useState(null);
   const { paused, setScore } = useGameShell();
   const pausedAt = useRef(null);
+  const animTimerRef = useRef(null);
+
+  const showAction = useCallback((action) => {
+    if (animTimerRef.current !== null) {
+      clearTimeout(animTimerRef.current);
+    }
+    setAnim(action);
+    animTimerRef.current = setTimeout(() => {
+      animTimerRef.current = null;
+      setAnim(null);
+    }, 600);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (animTimerRef.current !== null) {
+        clearTimeout(animTimerRef.current);
+        animTimerRef.current = null;
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (paused) {
@@ -61,9 +82,8 @@ export default function VirtualPet() {
       hunger: Math.min(STAT_MAX, p.hunger + 30),
       lastSaved: Date.now(),
     }));
-    setAnim("feed");
-    setTimeout(() => setAnim(null), 600);
-  }, [setPet]);
+    showAction("feed");
+  }, [setPet, showAction]);
 
   const play = useCallback(() => {
     setPet((p) => ({
@@ -72,9 +92,8 @@ export default function VirtualPet() {
       energy: Math.max(0, p.energy - 10),
       lastSaved: Date.now(),
     }));
-    setAnim("play");
-    setTimeout(() => setAnim(null), 600);
-  }, [setPet]);
+    showAction("play");
+  }, [setPet, showAction]);
 
   const sleep = useCallback(() => {
     setPet((p) => ({
@@ -82,9 +101,8 @@ export default function VirtualPet() {
       energy: Math.min(STAT_MAX, p.energy + 50),
       lastSaved: Date.now(),
     }));
-    setAnim("sleep");
-    setTimeout(() => setAnim(null), 600);
-  }, [setPet]);
+    showAction("sleep");
+  }, [setPet, showAction]);
 
   const reset = useCallback(() => {
     setPet({ ...DEFAULT_PET, lastSaved: Date.now() });
@@ -216,9 +234,9 @@ const SPetDisplay = styled.div`
   justify-content: center;
   animation: ${(p) =>
     p.$critical
-      ? pulseRed + " 1s infinite"
+      ? css`${pulseRed} 1s infinite`
       : p.$anim
-        ? bounce + " 0.5s ease"
+        ? css`${bounce} 0.5s ease`
         : "none"};
   transition: border-color 200ms;
 `;
