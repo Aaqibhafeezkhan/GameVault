@@ -3,6 +3,7 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 import { useGameLoop } from "../../hooks/useGameLoop";
+import { prefersReducedMotion } from "../../utils/motion";
 
 const CANVAS_WIDTH = 600;
 const CANVAS_HEIGHT = 600;
@@ -184,11 +185,14 @@ function draw(ctx, state) {
     ctx.stroke();
   }
 
-  if (state.invincible === 0 || state.frame % 4 < 2) {
+  // A protected ship blinks, or is drawn dimmed and steady with reduced motion.
+  const dimmed = state.invincible > 0 && prefersReducedMotion();
+  if (state.invincible === 0 || dimmed || state.frame % 4 < 2) {
     const { x, y, angle } = state.ship;
     ctx.strokeStyle = "#e8e8f0";
     ctx.lineWidth = 2;
     ctx.save();
+    if (dimmed) ctx.globalAlpha = 0.5;
     ctx.translate(x, y);
     ctx.rotate(angle);
     ctx.beginPath();

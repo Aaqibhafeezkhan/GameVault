@@ -12,14 +12,61 @@ function createSeededRandom(seed) {
   };
 }
 
-function withSeededRandom(seed, fn) {
+function withRandom(random, fn) {
   const originalRandom = Math.random;
-  Math.random = createSeededRandom(seed);
+  Math.random = random;
   try {
     return fn();
   } finally {
     Math.random = originalRandom;
   }
+}
+
+function withSeededRandom(seed, fn) {
+  return withRandom(createSeededRandom(seed), fn);
+}
+
+function findSolutions(puzzle) {
+  const board = puzzle.map((row) => [...row]);
+  const solutions = [];
+
+  function search() {
+    let choice;
+    for (let row = 0; row < 9; row++) {
+      for (let col = 0; col < 9; col++) {
+        if (board[row][col] !== 0) continue;
+
+        const used = new Set(board[row]);
+        const boxRow = row - row % 3;
+        const boxCol = col - col % 3;
+        for (let i = 0; i < 9; i++) {
+          used.add(board[i][col]);
+          used.add(board[boxRow + Math.floor(i / 3)][boxCol + i % 3]);
+        }
+        const candidates = DIGITS.filter((digit) => !used.has(digit));
+        if (candidates.length === 0) return;
+        if (!choice || candidates.length < choice.candidates.length) {
+          choice = { row, col, candidates };
+        }
+      }
+    }
+
+    if (!choice) {
+      solutions.push(board.map((row) => [...row]));
+      return;
+    }
+
+    const { row, col, candidates } = choice;
+    for (const digit of candidates) {
+      board[row][col] = digit;
+      search();
+      if (solutions.length === 2) break;
+    }
+    board[row][col] = 0;
+  }
+
+  search();
+  return solutions;
 }
 
 function assertGridShape(board, label) {
@@ -79,14 +126,50 @@ function assertCompletedBoard(board, label) {
   }
 }
 
-test('generated solutions satisfy row, column and box constraints across many boards', () => {
-  const clueCounts = [22, 28, 36];
-
-  for (const clues of clueCounts) {
+test('generated puzzles have exactly one solution across all difficulties', () => {
+  for (const clues of [22, 28, 36]) {
+    // Seed 1 produced multiple solutions at all three clue counts before the fix.
     for (let seed = 1; seed <= 8; seed += 1) {
-      const { solution } = withSeededRandom(seed, () => generateSudoku(clues));
-      assertCompletedBoard(solution, `solution (clues=${clues}, seed=${seed})`);
+      const { puzzle, solution } = withSeededRandom(seed, () => generateSudoku(clues));
+      const label = `clues=${clues}, seed=${seed}`;
+      assertCompletedBoard(solution, `solution (${label})`);
+      assert.equal(puzzle.flat().filter(Boolean).length, clues, label);
+      assert.deepEqual(findSolutions(puzzle), [solution], label);
     }
+  }
+});
+
+test('falls back to an exact, unique puzzle when repeated removals get stuck', () => {
+  // These constant random values repeat removal orders that miss the target.
+  const cases = [[22, 0], [22, 0.75], [28, 0]];
+  const puzzles = cases.map(([clues, random]) => {
+    const { puzzle, solution } = withRandom(() => random, () => generateSudoku(clues));
+    const label = `fallback (clues=${clues}, random=${random})`;
+    assert.equal(puzzle.flat().filter(Boolean).length, clues, label);
+    assertCompletedBoard(solution, label);
+    assert.deepEqual(findSolutions(puzzle), [solution], label);
+    return puzzle;
+  });
+  assert.notDeepEqual(puzzles[0], puzzles[1]);
+});
+
+test('accepts integer clue counts from 22 through 81', () => {
+  const { puzzle, solution } = withSeededRandom(1, () => generateSudoku(81));
+  assertCompletedBoard(solution, 'full grid');
+  assert.deepEqual(puzzle, solution);
+
+  for (const count of [21, 22.5, 82]) {
+    assert.throws(() => generateSudoku(count), RangeError);
+  }
+});
+
+test('generated puzzles have exact counts and unique solutions for every supported clue count', () => {
+  for (let clues = 22; clues <= 81; clues += 1) {
+    const { puzzle, solution } = withSeededRandom(clues, () => generateSudoku(clues));
+    const label = `clues=${clues}`;
+    assertCompletedBoard(solution, `solution (${label})`);
+    assert.equal(puzzle.flat().filter(Boolean).length, clues, label);
+    assert.deepEqual(findSolutions(puzzle), [solution], label);
   }
 });
 

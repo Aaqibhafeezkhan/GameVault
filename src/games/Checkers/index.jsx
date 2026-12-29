@@ -5,6 +5,20 @@ import { useGameShell } from "../../components/GameShell/GameShell";
 
 import { SIZE, EMPTY, RED, BLACK, RED_KING, BLACK_KING, initialBoard, getValidMoves, getCaptureContinuations } from "./rules.js";
 
+const START_CELL = [5, 0];
+
+function describePiece(piece) {
+  if (piece === RED) return "red piece";
+  if (piece === RED_KING) return "red king";
+  if (piece === BLACK) return "black piece";
+  if (piece === BLACK_KING) return "black king";
+  return "empty";
+}
+
+function targetList(moves) {
+  return moves.map((m) => `row ${m.to[0] + 1} column ${m.to[1] + 1}`).join(", ");
+}
+
 function applyMove(board, move, player) {
   const newBoard = board.map((row) => [...row]);
   const piece = newBoard[move.from[0]][move.from[1]];
@@ -60,13 +74,21 @@ export default function Checkers() {
   const [captureFrom, setCaptureFrom] = useState(null);
   const [turn, setTurn] = useState(RED); // RED is player
   const [winner, setWinner] = useState(null);
+  const [cursor, setCursor] = useState(START_CELL);
+  const [announcement, setAnnouncement] = useState("Red to move.");
   const { setScore, setGameOver } = useGameShell();
   const aiTimeout = useRef(null);
+  const cellRefs = useRef({});
   const cancelAiMove = useCallback(() => {
     clearTimeout(aiTimeout.current);
     aiTimeout.current = null;
   }, []);
   useEffect(() => cancelAiMove, [cancelAiMove]);
+
+  const focusSquare = useCallback((r, c) => {
+    const node = cellRefs.current[`${r}-${c}`];
+    if (node && typeof node.focus === "function") node.focus();
+  }, []);
 
   const validMoves = captureFrom
     ? getCaptureContinuations(board, RED, captureFrom)
@@ -74,14 +96,33 @@ export default function Checkers() {
 
   const handleSquareClick = useCallback(
     (r, c) => {
-      if (winner || turn !== RED) return;
+      if (winner) return;
+
+      if (turn !== RED) {
+        setAnnouncement("Wait for the AI to move.");
+        return;
+      }
 
       const piece = board[r][c];
 
       // Select piece
       if (piece === RED || piece === RED_KING) {
-        if (validMoves.some((m) => m.from[0] === r && m.from[1] === c)) {
+        const pieceMoves = validMoves.filter(
+          (m) => m.from[0] === r && m.from[1] === c,
+        );
+        if (pieceMoves.length > 0) {
           setSelected([r, c]);
+          setAnnouncement(
+            `Selected row ${r + 1}, column ${c + 1}. Legal moves: ${targetList(pieceMoves)}.`,
+          );
+        } else if (captureFrom) {
+          setAnnouncement(
+            `You must continue with the piece at row ${captureFrom[0] + 1}, column ${captureFrom[1] + 1}.`,
+          );
+        } else {
+          setAnnouncement(
+            `The piece at row ${r + 1}, column ${c + 1} has no legal moves.`,
+          );
         }
         return;
       }
@@ -99,10 +140,15 @@ export default function Checkers() {
           const newBoard = applyMove(board, move, RED);
           setBoard(newBoard);
           setScore((s) => s + (move.jump ? 50 : 10));
+          setCursor([r, c]);
+          focusSquare(r, c);
 
           if (nextCaptures(board, move, newBoard, RED).length > 0) {
             setCaptureFrom(move.to);
             setSelected(move.to);
+            setAnnouncement(
+              `Captured at row ${r + 1}, column ${c + 1}. Continue with the same piece; select a legal move.`,
+            );
             return;
           }
           setCaptureFrom(null);
@@ -112,8 +158,12 @@ export default function Checkers() {
             setWinner(winResult);
             if (winResult === RED) setScore((s) => s + 500);
             setGameOver(true);
+            setAnnouncement(winResult === RED ? "Red wins!" : "Black wins!");
           } else {
             setTurn(BLACK);
+            setAnnouncement(
+              `Moved to row ${r + 1}, column ${c + 1}${move.jump ? ", captured a piece" : ""}. Black to move.`,
+            );
             aiTimeout.current = setTimeout(() => {
               aiTimeout.current = null;
               let aiMove = makeAiMove(newBoard);
@@ -130,21 +180,69 @@ export default function Checkers() {
                 if (nextWin) {
                   setWinner(nextWin);
                   setGameOver(true);
+                  setAnnouncement(nextWin === RED ? "Red wins!" : "Black wins!");
                 } else {
                   setTurn(RED);
+                  setAnnouncement("Black moved. Red to move.");
                 }
               } else {
                 setWinner(RED);
                 setScore((s) => s + 500);
                 setGameOver(true);
+                setAnnouncement("Red wins! Black has no legal moves.");
               }
             }, 600);
           }
+        } else {
+          setAnnouncement(
+            `Row ${r + 1}, column ${c + 1} is not a legal move for the selected piece.`,
+          );
         }
+        return;
+      }
+
+      if (piece === BLACK || piece === BLACK_KING) {
+        setAnnouncement("That is not your piece.");
+      } else if (piece === EMPTY && !selected) {
+        setAnnouncement("Select a red piece first.");
       }
     },
-    [board, selected, turn, winner, validMoves, setScore, setGameOver],
+    [board, selected, turn, winner, validMoves, captureFrom, setScore, setGameOver, focusSquare],
   );
+
+  const handleKeyDown = (event, r, c) => {
+    const { key } = event;
+    const clamp = (nr, nc) => [
+      Math.max(0, Math.min(SIZE - 1, nr)),
+      Math.max(0, Math.min(SIZE - 1, nc)),
+    ];
+    let next = null;
+    if (key === "ArrowUp") next = clamp(r - 1, c);
+    else if (key === "ArrowDown") next = clamp(r + 1, c);
+    else if (key === "ArrowLeft") next = clamp(r, c - 1);
+    else if (key === "ArrowRight") next = clamp(r, c + 1);
+    else if (key === "Home") next = event.ctrlKey ? [0, 0] : [r, 0];
+    else if (key === "End") next = event.ctrlKey ? [SIZE - 1, SIZE - 1] : [r, SIZE - 1];
+
+    if (next) {
+      event.preventDefault();
+      setCursor(next);
+      focusSquare(next[0], next[1]);
+      return;
+    }
+
+    if (key === "Enter" || key === " " || key === "Spacebar") {
+      event.preventDefault();
+      handleSquareClick(r, c);
+      return;
+    }
+
+    if (key === "Escape" && selected && !captureFrom) {
+      event.preventDefault();
+      setSelected(null);
+      setAnnouncement("Selection cleared.");
+    }
+  };
 
   const newGame = useCallback(() => {
     cancelAiMove();
@@ -153,6 +251,8 @@ export default function Checkers() {
     setCaptureFrom(null);
     setTurn(RED);
     setWinner(null);
+    setCursor(START_CELL);
+    setAnnouncement("New game. Red to move.");
     setScore(0);
     setGameOver(false);
   }, [cancelAiMove, setScore, setGameOver]);
@@ -168,41 +268,61 @@ export default function Checkers() {
             ? "Your Turn (Red)"
             : "AI Turn (Black)"}
       </SInfo>
-      <SBoard>
-        {board.map((row, r) =>
-          row.map((piece, c) => {
-            const isDark = (r + c) % 2 === 1;
-            const isSelected =
-              selected && selected[0] === r && selected[1] === c;
-            const isTarget =
-              selected &&
-              validMoves.some(
-                (m) =>
-                  m.from[0] === selected[0] &&
-                  m.from[1] === selected[1] &&
-                  m.to[0] === r &&
-                  m.to[1] === c,
+      <SBoard role="grid" aria-label="Checkers board" aria-rowcount={SIZE} aria-colcount={SIZE}>
+        {board.map((row, r) => (
+          <SRow key={`row-${r}`} role="row" aria-rowindex={r + 1}>
+            {row.map((piece, c) => {
+              const isDark = (r + c) % 2 === 1;
+              const isSelected =
+                selected && selected[0] === r && selected[1] === c;
+              const isTarget =
+                selected &&
+                validMoves.some(
+                  (m) =>
+                    m.from[0] === selected[0] &&
+                    m.from[1] === selected[1] &&
+                    m.to[0] === r &&
+                    m.to[1] === c,
+                );
+              const isCursor = cursor[0] === r && cursor[1] === c;
+              const label =
+                `Row ${r + 1}, column ${c + 1}, ${describePiece(piece)}` +
+                (isSelected ? ", selected" : "") +
+                (isTarget ? ", legal move" : "");
+              return (
+                <SSquare
+                  key={`${r}-${c}`}
+                  ref={(node) => {
+                    cellRefs.current[`${r}-${c}`] = node;
+                  }}
+                  role="gridcell"
+                  aria-colindex={c + 1}
+                  aria-label={label}
+                  aria-selected={Boolean(isSelected)}
+                  tabIndex={isCursor ? 0 : -1}
+                  $dark={isDark}
+                  onFocus={() => setCursor([r, c])}
+                  onKeyDown={(event) => handleKeyDown(event, r, c)}
+                  onClick={() => handleSquareClick(r, c)}
+                >
+                  {isTarget && <STargetIndicator />}
+                  {piece !== EMPTY && (
+                    <SPiece
+                      $player={piece === RED || piece === RED_KING ? RED : BLACK}
+                      $selected={isSelected}
+                    >
+                      {(piece === RED_KING || piece === BLACK_KING) && "♔"}
+                    </SPiece>
+                  )}
+                </SSquare>
               );
-            return (
-              <SSquare
-                key={`${r}-${c}`}
-                $dark={isDark}
-                onClick={() => handleSquareClick(r, c)}
-              >
-                {isTarget && <STargetIndicator />}
-                {piece !== EMPTY && (
-                  <SPiece
-                    $player={piece === RED || piece === RED_KING ? RED : BLACK}
-                    $selected={isSelected}
-                  >
-                    {(piece === RED_KING || piece === BLACK_KING) && "♔"}
-                  </SPiece>
-                )}
-              </SSquare>
-            );
-          }),
-        )}
+            })}
+          </SRow>
+        ))}
       </SBoard>
+      <SLive role="status" aria-live="polite" aria-atomic="true">
+        {announcement}
+      </SLive>
       {winner && <SNewBtn onClick={newGame}>Play Again</SNewBtn>}
     </SWrapper>
   );
@@ -220,11 +340,15 @@ const SInfo = styled.div`
   color: ${theme.colors.text};
 `;
 const SBoard = styled.div`
-  display: grid;
-  grid-template-columns: repeat(${SIZE}, 40px);
+  display: flex;
+  flex-direction: column;
   border: 4px solid ${theme.colors.border};
   border-radius: ${theme.radius.sm};
   overflow: hidden;
+`;
+const SRow = styled.div`
+  display: grid;
+  grid-template-columns: repeat(${SIZE}, 40px);
   @media (min-width: 500px) {
     grid-template-columns: repeat(${SIZE}, 50px);
   }
@@ -237,6 +361,11 @@ const SSquare = styled.div`
   align-items: center;
   justify-content: center;
   position: relative;
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: -2px;
+    z-index: 1;
+  }
   @media (min-width: 500px) {
     width: 50px;
     height: 50px;
@@ -276,6 +405,17 @@ const STargetIndicator = styled.div`
   height: 12px;
   border-radius: 50%;
   background: ${theme.colors.warning}88;
+`;
+const SLive = styled.div`
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 `;
 const SNewBtn = styled.button`
   background: transparent;

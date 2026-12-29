@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement } from "react";
-import styled from "styled-components";
+import styledModule from "styled-components";
 import { act, create } from "react-test-renderer";
 import { MemoryRouter } from "react-router-dom";
 import { createServer } from "vite";
@@ -16,6 +16,9 @@ const WIN_MOVES = [
   4, 6, 5, 4, 2, 3, 0, 3, 5, 0, 6, 5, 4, 6,
   4, 4, 6, 5, 5, 6, 3, 0, 1, 0, 1, 1, 1, 0,
 ];
+
+// Node loads the CommonJS build here, where the default export is one level down.
+const styled = styledModule.default ?? styledModule;
 
 // A styled component and the element it renders can both have the same role.
 function hasRole(role) {

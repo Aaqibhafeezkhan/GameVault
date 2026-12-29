@@ -38,6 +38,9 @@ async function mountWhackAMole(t, options) {
   state.gameOver = false;
 
   t.mock.timers.enable({ apis: ["setInterval", "setTimeout", "Date"] });
+  // useTimer reads a monotonic clock; tie it to the mocked wall clock so
+  // tick() advances the countdown (mock timers cannot fake performance.now).
+  t.mock.method(performance, "now", () => Date.now());
   let step = 0;
   const rolls = [0, 0.5, 0.99];
   t.mock.method(Math, "random", () => rolls[step++ % rolls.length]);

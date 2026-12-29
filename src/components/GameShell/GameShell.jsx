@@ -4,6 +4,8 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore } from "../../utils/bestScore";
+import { DEFAULT_VOLUME, normalizeVolume } from "../../utils/volume";
+import { getAudioContextClass } from "../../utils/webAudio";
 import { clearRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
 
 const GameShellContext = createContext(null);
@@ -13,7 +15,9 @@ export function useGameShell() {
 }
 
 const MODAL_OVERLAY_Z = 200;
+const AUDIO_UNAVAILABLE = "Sound is unavailable in this browser";
 const RUN_DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+const SLIDER_KEYS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown"];
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -57,9 +61,19 @@ export default function GameShell({ title, children, instructions }) {
   const confirmingClear = Boolean(historyView?.confirming);
   const [paused, setPaused] = useState(false);
   const [soundEnabled, setSoundEnabled] = useLocalStorage("gv_sound_enabled", true);
+  const [storedVolume, setStoredVolume] = useLocalStorage("gv_master_volume", DEFAULT_VOLUME);
+  const volume = normalizeVolume(storedVolume);
+  // Not stored: the browser can offer sound again on the next visit.
+  const [audioAvailable, setAudioAvailable] = useState(() => Boolean(getAudioContextClass()));
+  const reportAudioUnavailable = useCallback(() => setAudioAvailable(false), []);
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
   const [highContrast, setHighContrast] = useLocalStorage("gv_high_contrast", false);
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
+  const shellRef = useRef(null);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const isFullscreenRef = useRef(isFullscreen);
+  isFullscreenRef.current = isFullscreen;
+  const fullscreenSupported = typeof document !== "undefined" && document.fullscreenEnabled === true;
   const pendingNavigationRef = useRef(null);
   const pendingHistoryDeltaRef = useRef(null);
   const restoringHistoryRef = useRef(false);
@@ -124,6 +138,11 @@ export default function GameShell({ title, children, instructions }) {
       confirming: false,
       error: cleared ? "" : "Run history could not be cleared.",
     }));
+  };
+
+  const exportHistory = () => {
+    const exported = downloadRecentRuns(title, historyView.runs);
+    setHistoryView((view) => ({ ...view, error: exported ? "" : "Run history could not be exported." }));
   };
 
   useEffect(() => {
@@ -307,6 +326,32 @@ export default function GameShell({ title, children, instructions }) {
     };
   }, [modalOpen, confirmExitOpen, historyOpen, confirmingClear]);
 
+  const toggleFullscreen = useCallback(() => {
+    if (!fullscreenSupported) return;
+    if (document.fullscreenElement) {
+      document.exitFullscreen?.()?.catch?.(() => {});
+    } else {
+      shellRef.current?.requestFullscreen?.()?.catch?.(() => {});
+    }
+  }, [fullscreenSupported]);
+
+  useEffect(() => {
+    if (!fullscreenSupported) return undefined;
+
+    const handleFullscreenChange = () => {
+      setIsFullscreen(Boolean(shellRef.current) && document.fullscreenElement === shellRef.current);
+    };
+    document.addEventListener("fullscreenchange", handleFullscreenChange);
+    return () => {
+      document.removeEventListener("fullscreenchange", handleFullscreenChange);
+      // Refs are already detached by the time this cleanup runs on unmount,
+      // so rely on the ref mirroring state rather than comparing elements.
+      if (isFullscreenRef.current) {
+        document.exitFullscreen?.()?.catch?.(() => {});
+      }
+    };
+  }, [fullscreenSupported]);
+
   const confirmExit = useCallback(() => {
     const destination = pendingNavigationRef.current;
     const historyDelta = pendingHistoryDeltaRef.current;
@@ -331,11 +376,14 @@ export default function GameShell({ title, children, instructions }) {
     modalOpen,
     setPaused,
     soundEnabled: Boolean(soundEnabled),
+    volume,
+    audioAvailable,
+    reportAudioUnavailable,
   };
 
   return (
     <GameShellContext.Provider value={ctx}>
-      <SShell id="main-content" tabIndex={-1} data-high-contrast={highContrast ? "true" : undefined}>
+      <SShell ref={shellRef} id="main-content" tabIndex={-1} data-high-contrast={highContrast ? "true" : undefined}>
         <SBackground aria-hidden={modalOpen}>
           <STopBar data-contrast-surface>
             <SGameTitle>{title}</SGameTitle>
@@ -352,13 +400,31 @@ export default function GameShell({ title, children, instructions }) {
             <SControls data-contrast-controls>
               <SIconBtn
                 type="button"
-                title={soundEnabled ? "Mute" : "Unmute"}
+                title={audioAvailable ? (soundEnabled ? "Mute" : "Unmute") : AUDIO_UNAVAILABLE}
                 aria-label="Mute sound"
                 aria-pressed={!soundEnabled}
                 onClick={() => setSoundEnabled((enabled) => !enabled)}
+                disabled={!audioAvailable}
               >
-                {soundEnabled ? "🔊" : "🔇"}
+                {soundEnabled && audioAvailable ? "🔊" : "🔇"}
               </SIconBtn>
+              <SVolume
+                type="range"
+                min="0"
+                max="100"
+                step="5"
+                title={audioAvailable ? `Volume: ${volume}%` : AUDIO_UNAVAILABLE}
+                aria-label="Master volume"
+                aria-valuetext={`${volume}%`}
+                value={volume}
+                disabled={!audioAvailable}
+                onChange={(event) => setStoredVolume(normalizeVolume(event.target.valueAsNumber))}
+                // Games listen for these keys on the window and would move or cancel them.
+                onKeyDown={(event) => { if (SLIDER_KEYS.includes(event.key)) event.stopPropagation(); }}
+              />
+              {!audioAvailable && (
+                <SAudioNote data-contrast-text>Sound unavailable</SAudioNote>
+              )}
               <SIconBtn
                 type="button"
                 title={pauseOnFocusLoss ? "Disable pause when tab is hidden" : "Enable pause when tab is hidden"}
@@ -376,6 +442,20 @@ export default function GameShell({ title, children, instructions }) {
                 onClick={() => setHighContrast(value => !value)}
               >
                 ◐
+              </SIconBtn>
+              <SIconBtn
+                type="button"
+                title={
+                  fullscreenSupported
+                    ? (isFullscreen ? "Exit fullscreen" : "Enter fullscreen")
+                    : "Fullscreen is unavailable in this browser"
+                }
+                aria-label="Toggle fullscreen"
+                aria-pressed={isFullscreen}
+                onClick={toggleFullscreen}
+                disabled={!fullscreenSupported}
+              >
+                {isFullscreen ? "⤡" : "⛶"}
               </SIconBtn>
               <SIconBtn
                 ref={pauseButtonRef}
@@ -516,9 +596,14 @@ export default function GameShell({ title, children, instructions }) {
                       Close
                     </SModalBtn>
                     {historyView.runs?.length > 0 && (
-                      <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: true, error: "" }))}>
-                        Clear history
-                      </SModalBtn>
+                      <>
+                        <SModalBtn type="button" $secondary onClick={exportHistory}>
+                          Export CSV
+                        </SModalBtn>
+                        <SModalBtn type="button" $secondary onClick={() => setHistoryView((view) => ({ ...view, confirming: true, error: "" }))}>
+                          Clear history
+                        </SModalBtn>
+                      </>
                     )}
                   </SModalActions>
                 </>
@@ -659,6 +744,7 @@ const SMetaValue = styled.span`
 
 const SControls = styled.div`
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: ${theme.space[2]}px;
 `;
@@ -696,6 +782,29 @@ const SIconBtn = styled.button`
     opacity: 0.4;
     cursor: not-allowed;
   }
+`;
+
+const SVolume = styled.input`
+  width: 84px;
+  height: 36px;
+  accent-color: ${theme.colors.accent};
+  cursor: pointer;
+
+  &:focus-visible {
+    outline: 2px solid ${theme.colors.accent};
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+`;
+
+const SAudioNote = styled.span`
+  font-family: ${theme.font.mono};
+  font-size: 0.72rem;
+  color: ${theme.colors.textMuted};
 `;
 
 const SBackBtn = styled.button`
@@ -856,6 +965,8 @@ const SRunList = styled.ol`
 
 const SModalActions = styled.div`
   display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
   gap: ${theme.space[2]}px;
   margin-top: ${theme.space[3]}px;
 `;

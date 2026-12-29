@@ -4,44 +4,9 @@ import styled, { keyframes } from "styled-components";
 import { theme } from "../../styles/theme";
 import { useGameShell } from "../../components/GameShell/GameShell";
 
-const SYMBOLS = [
-  "★",
-  "♠",
-  "♥",
-  "♦",
-  "♣",
-  "☀",
-  "☽",
-  "⚡",
-  "♫",
-  "❤",
-  "✿",
-  "◆",
-  "▲",
-  "●",
-  "■",
-  "◀",
-  "▶",
-  "☎",
-  "✈",
-  "♘",
-  "✨",
-  "⚽",
-  "⚓",
-  "⚑",
-];
-const GRID_SIZES = { Easy: 4, Medium: 6, Hard: 8 };
+import { buildDeck } from "./deck.js";
 
-function buildDeck(gridSize) {
-  const total = (gridSize * gridSize) / 2;
-  const deck = [];
-  for (let i = 0; i < total; i++) {
-    const sym = SYMBOLS[i % SYMBOLS.length];
-    deck.push({ id: i * 2, sym, matched: false, flipped: false });
-    deck.push({ id: i * 2 + 1, sym, matched: false, flipped: false });
-  }
-  return deck.sort(() => Math.random() - 0.5);
-}
+const GRID_SIZES = { Easy: 4, Medium: 6, Hard: 8 };
 
 export default function MemoryGame() {
   const [gridSize, setGridSize] = useState(null);

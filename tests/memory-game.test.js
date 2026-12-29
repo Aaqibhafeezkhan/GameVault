@@ -38,9 +38,9 @@ async function mountMemoryGame(t) {
   state.gameOver = false;
 
   t.mock.timers.enable({ apis: ["setTimeout", "Date"] });
-  // Comparator returns 0, so the (stable) shuffle keeps pairs adjacent:
-  // Easy deck is [★, ★, ♠, ♠, ♥, ♥, ...].
-  t.mock.method(Math, "random", () => 0.5);
+  // Always choose the last remaining position in Fisher–Yates, so the
+  // deck stays in its built order: [★, ★, ♠, ♠, ♥, ♥, ...].
+  t.mock.method(Math, "random", () => 1 - Number.EPSILON);
 
   let tree;
   let focusedNode = null;

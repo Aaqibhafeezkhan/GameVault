@@ -245,6 +245,7 @@ for (const [initialTitle, pressedTitle, initialIcon, pressedIcon] of [
     const { default: GameShell } = await server.ssrLoadModule("/src/components/GameShell/GameShell.jsx");
     const previous = { window: globalThis.window, document: globalThis.document };
     const window = new EventTarget();
+    window.AudioContext = class {};
     const stored = new Map();
     window.localStorage = {
       getItem: (key) => stored.get(key) ?? null,
