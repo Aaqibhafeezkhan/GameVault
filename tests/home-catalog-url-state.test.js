@@ -23,7 +23,7 @@ const DIFFICULTIES = ["All", "Easy", "Medium", "Hard"];
 test("parsing restores search, category, and sort mode from the URL", () => {
   assert.deepEqual(
     parseCatalogUrlState("?search=chess&category=Strategy&difficulty=Hard&sort=title", CATEGORIES, DIFFICULTIES),
-    { search: "chess", category: "Strategy", difficulty: "Hard", sortMode: SORT_MODES.TITLE },
+    { search: "chess", category: "Strategy", difficulty: "Hard", sortMode: SORT_MODES.TITLE, recentActivity: "all" },
   );
   assert.deepEqual(
     parseCatalogUrlState(
@@ -31,7 +31,7 @@ test("parsing restores search, category, and sort mode from the URL", () => {
       CATEGORIES,
       DIFFICULTIES,
     ),
-    { search: "word games", category: "Puzzle", difficulty: "Medium", sortMode: SORT_MODES.DIFFICULTY },
+    { search: "word games", category: "Puzzle", difficulty: "Medium", sortMode: SORT_MODES.DIFFICULTY, recentActivity: "all" },
   );
 });
 
@@ -45,7 +45,7 @@ test("parsing an empty or missing query returns the catalog defaults", () => {
 test("invalid category and sort values are ignored safely", () => {
   assert.deepEqual(
     parseCatalogUrlState("?search=chess&category=Nope&difficulty=expert&sort=sideways", CATEGORIES, DIFFICULTIES),
-    { search: "chess", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT },
+    { search: "chess", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT, recentActivity: "all" },
   );
   assert.deepEqual(
     parseCatalogUrlState("?category=&difficulty=&sort=", CATEGORIES, DIFFICULTIES),
@@ -82,6 +82,7 @@ test("serializing round-trips through parsing", () => {
     category: "Word",
     difficulty: "Medium",
     sortMode: SORT_MODES.RECENTLY_ADDED,
+    recentActivity: "in-recent",
   };
   const params = serializeCatalogUrlState(state, CATEGORIES, undefined, DIFFICULTIES);
   assert.deepEqual(parseCatalogUrlState(params, CATEGORIES, DIFFICULTIES), state);
@@ -109,6 +110,7 @@ test("only view state is serialized, never favorites or recent data", () => {
       category: "Favorites",
       difficulty: "Medium",
       sortMode: SORT_MODES.RECENTLY_PLAYED,
+      recentActivity: "not-in-recent",
       favoriteSlugs: ["chess"],
       recentSlugs: ["wordle"],
     },
@@ -116,7 +118,7 @@ test("only view state is serialized, never favorites or recent data", () => {
     undefined,
     DIFFICULTIES,
   );
-  assert.deepEqual([...params.keys()].sort(), ["category", "difficulty", "sort"]);
+  assert.deepEqual([...params.keys()].sort(), ["category", "difficulty", "recent", "sort"]);
   assert.equal(params.toString().includes("chess"), false);
   assert.equal(params.toString().includes("wordle"), false);
 });
@@ -144,7 +146,7 @@ test("HomePage restores catalog state from the URL and syncs changes back", asyn
 });
 
 test("personal best sort round-trips through the shareable URL without saving scores", () => {
-  const state = { search: "fruit", category: "Favorites", difficulty: "Easy", sortMode: "personal-best" };
+  const state = { search: "fruit", category: "Favorites", difficulty: "Easy", sortMode: "personal-best", recentActivity: "all" };
   const params = serializeCatalogUrlState(state, CATEGORIES, undefined, DIFFICULTIES);
   assert.equal(params.get("sort"), "personal-best");
   assert.deepEqual(parseCatalogUrlState(params, CATEGORIES, DIFFICULTIES), state);
