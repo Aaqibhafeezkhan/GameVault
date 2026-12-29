@@ -7,7 +7,7 @@ import { getStoredBest } from "../../utils/bestScore";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { SORT_MODES, sortGames } from "./catalogSort";
 import { pickRandomGame } from "./catalogRandom";
-import { filterGames, getDifficulties } from "./catalogFilter";
+import { filterGames, getDifficulties, RECENT_ACTIVITY_FILTERS } from "./catalogFilter";
 import { parseCatalogUrlState, serializeCatalogUrlState } from "./catalogUrlState.js";
 import ProgressBackup from "./ProgressBackup";
 
@@ -42,14 +42,20 @@ export default function HomePage() {
   const [category, setCategory] = useState(initialUrlState.category);
   const [difficulty, setDifficulty] = useState(initialUrlState.difficulty);
   const [sortMode, setSortMode] = useState(initialUrlState.sortMode);
+  const [recentActivity, setRecentActivity] = useState(initialUrlState.recentActivity);
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
-  const recentGames = (Array.isArray(recentlyPlayed) ? recentlyPlayed : []).map(item => gamesData.find(game => game.slug === item?.slug)).filter(Boolean);
+  const recentGames = [...new Map((Array.isArray(recentlyPlayed) ? recentlyPlayed : [])
+    .map(item => gamesData.find(game => game.slug === item?.slug))
+    .filter(Boolean)
+    .map(game => [game.slug, game])).values()];
   const recentSlugs = recentGames.map(game => game.slug);
   const matches = useMemo(
-    () => filterGames(gamesData, { search, category, difficulty, favoriteSlugs }),
-    [search, category, difficulty, favoriteSlugs.join("|")],
+    () => filterGames(gamesData, {
+      search, category, difficulty, favoriteSlugs, recentActivity, recentSlugs,
+    }),
+    [search, category, difficulty, favoriteSlugs.join("|"), recentActivity, recentSlugs.join("|")],
   );
   // Score records are local, not catalog state. Read them when sorting the
   // rendered view so a rerender cannot retain a stale memoized score order.
@@ -59,11 +65,12 @@ export default function HomePage() {
   // reloaded. Search typing replaces the current history entry; category and
   // sort changes push a new one, so Back/Forward restores the previous view.
   const updateCatalogState = (patch, { replace = false } = {}) => {
-    const nextState = { search, category, difficulty, sortMode, ...patch };
+    const nextState = { search, category, difficulty, sortMode, recentActivity, ...patch };
     setSearch(nextState.search);
     setCategory(nextState.category);
     setDifficulty(nextState.difficulty);
     setSortMode(nextState.sortMode);
+    setRecentActivity(nextState.recentActivity);
     const nextParams = serializeCatalogUrlState(nextState, CATEGORIES, searchParams, DIFFICULTIES);
     if (nextParams.toString() !== searchParams.toString()) {
       lastWrittenParamsRef.current = nextParams.toString();
@@ -82,6 +89,7 @@ export default function HomePage() {
     setCategory(urlState.category);
     setDifficulty(urlState.difficulty);
     setSortMode(urlState.sortMode);
+    setRecentActivity(urlState.recentActivity);
   }, [searchParams]);
 
   useEffect(() => {
@@ -121,7 +129,7 @@ export default function HomePage() {
 
     window.addEventListener("keydown", handleCatalogShortcut);
     return () => window.removeEventListener("keydown", handleCatalogShortcut);
-  }, [search, category, difficulty, sortMode, searchParams]);
+  }, [search, category, difficulty, sortMode, recentActivity, searchParams]);
 
   const clearSearch = () => {
     updateCatalogState({ search: "" }, { replace: true });
@@ -129,7 +137,7 @@ export default function HomePage() {
   };
 
   const resetFilters = () =>
-    updateCatalogState({ search: "", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT });
+    updateCatalogState({ search: "", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT, recentActivity: RECENT_ACTIVITY_FILTERS.ALL });
 
   // Picks only from the current filtered results, so search/category/difficulty/sort
   // are respected; does nothing when there are no results.
@@ -212,6 +220,16 @@ export default function HomePage() {
             <option value={SORT_MODES.RECENTLY_ADDED}>Recently added</option>
             <option value={SORT_MODES.PERSONAL_BEST}>Personal best</option>
           </SSortSelect>
+          <SSortLabel htmlFor="game-recent-activity">Recent activity</SSortLabel>
+          <SSortSelect
+            id="game-recent-activity"
+            value={recentActivity}
+            onChange={(e) => updateCatalogState({ recentActivity: e.target.value })}
+          >
+            <option value={RECENT_ACTIVITY_FILTERS.ALL}>All games</option>
+            <option value={RECENT_ACTIVITY_FILTERS.IN_RECENT}>In recent games</option>
+            <option value={RECENT_ACTIVITY_FILTERS.NOT_IN_RECENT}>Not in recent games</option>
+          </SSortSelect>
         </SSortRow>
       </SControls>
 
@@ -230,7 +248,7 @@ export default function HomePage() {
           >
             🎲 Surprise me
           </SSurprise>
-          {(search || category !== "All" || difficulty !== "All" || sortMode !== SORT_MODES.DEFAULT) && <SClear onClick={resetFilters}>Reset filters</SClear>}
+          {(search || category !== "All" || difficulty !== "All" || sortMode !== SORT_MODES.DEFAULT || recentActivity !== RECENT_ACTIVITY_FILTERS.ALL) && <SClear onClick={resetFilters}>Reset filters</SClear>}
         </SResultsActions>
       </SResultsBar>
 

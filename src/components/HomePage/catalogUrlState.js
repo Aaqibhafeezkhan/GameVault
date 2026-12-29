@@ -1,10 +1,12 @@
 import { SORT_MODES } from "./catalogSort.js";
+import { RECENT_ACTIVITY_FILTERS } from "./catalogFilter.js";
 
 export const CATALOG_URL_PARAMS = {
   SEARCH: "search",
   CATEGORY: "category",
   DIFFICULTY: "difficulty",
   SORT: "sort",
+  RECENT: "recent",
 };
 
 export const DEFAULT_CATALOG_URL_STATE = {
@@ -12,6 +14,7 @@ export const DEFAULT_CATALOG_URL_STATE = {
   category: "All",
   difficulty: "All",
   sortMode: SORT_MODES.DEFAULT,
+  recentActivity: RECENT_ACTIVITY_FILTERS.ALL,
 };
 
 function toSearchParams(input) {
@@ -61,11 +64,17 @@ export function parseCatalogUrlState(input, categories = [], difficulties = []) 
     ? rawSort
     : DEFAULT_CATALOG_URL_STATE.sortMode;
 
+  const rawRecent = (params.get(CATALOG_URL_PARAMS.RECENT) ?? "").trim().toLowerCase();
+  const recentActivity = Object.values(RECENT_ACTIVITY_FILTERS).includes(rawRecent)
+    ? rawRecent
+    : DEFAULT_CATALOG_URL_STATE.recentActivity;
+
   return {
     search: params.get(CATALOG_URL_PARAMS.SEARCH) ?? DEFAULT_CATALOG_URL_STATE.search,
     category,
     difficulty,
     sortMode,
+    recentActivity,
   };
 }
 
@@ -111,6 +120,15 @@ export function serializeCatalogUrlState(state = {}, categories = [], baseParams
     params.set(CATALOG_URL_PARAMS.SORT, sortMode);
   } else {
     params.delete(CATALOG_URL_PARAMS.SORT);
+  }
+
+  const recentActivity = Object.values(RECENT_ACTIVITY_FILTERS).includes(state.recentActivity)
+    ? state.recentActivity
+    : DEFAULT_CATALOG_URL_STATE.recentActivity;
+  if (recentActivity !== DEFAULT_CATALOG_URL_STATE.recentActivity) {
+    params.set(CATALOG_URL_PARAMS.RECENT, recentActivity);
+  } else {
+    params.delete(CATALOG_URL_PARAMS.RECENT);
   }
 
   return params;
