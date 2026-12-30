@@ -49,7 +49,7 @@ GameVault can be deployed to GitHub Pages using the GitHub Actions workflow in `
 
 1. Open **Settings → Pages** in the repository.
 2. Set the build and deployment source to **GitHub Actions**.
-3. Push to `main` to trigger deployment, or run the workflow manually from the Actions tab.
+3. Open **Actions → Deploy GameVault to GitHub Pages → Run workflow**, select `main`, and start the manual deployment. Pushes, pull requests, schedules, and releases do not deploy the site. After the workflow succeeds, verify the published arcade at its GitHub Pages URL.
 
 GameVault ships a web app manifest (`public/manifest.webmanifest`) with 192x192, 512x512 and maskable icons, using relative paths so it works both at a domain root and under the `/GameVault/` Pages base. To verify the install option, open the deployed site in a Chromium-based browser and check for the install icon in the address bar (or **Install GameVault** in the browser menu); in DevTools, **Application → Manifest** shows the parsed manifest and any installability warnings. There is no service worker, so installation adds a launch identity only — the arcade itself still runs entirely in the browser.
 
