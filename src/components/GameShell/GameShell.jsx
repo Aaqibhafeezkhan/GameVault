@@ -398,7 +398,7 @@ export default function GameShell({ title, children, instructions }) {
       <SShell ref={shellRef} id="main-content" tabIndex={-1} data-high-contrast={highContrast ? "true" : undefined}>
         <SBackground aria-hidden={modalOpen}>
           <STopBar data-contrast-surface>
-            <SGameTitle>{title}</SGameTitle>
+            <SGameTitle data-route-heading tabIndex={-1}>{title}</SGameTitle>
             <SMetaRow>
               <SMetaItem>
                 <SMetaLabel>SCORE</SMetaLabel>
