@@ -1,5 +1,5 @@
-import { Suspense, lazy, createContext, useMemo, useEffect } from "react";
-import { HashRouter, Routes, Route } from "react-router-dom";
+import { Suspense, lazy, createContext, useMemo, useEffect, useRef } from "react";
+import { HashRouter, Routes, Route, useLocation } from "react-router-dom";
 import styled, { ThemeProvider } from "styled-components";
 import { lightTheme, darkTheme, theme } from "./styles/theme";
 import GlobalStyle from "./styles/GlobalStyle";
@@ -95,7 +95,7 @@ export function GameRoute({ game }) {
 function UnknownGameRoute() {
   return (
     <main id="main-content" tabIndex={-1} style={{ maxWidth: 640, margin: "4rem auto", padding: "1.5rem", textAlign: "center" }}>
-      <h1>Game not found</h1>
+      <h1 data-route-heading tabIndex={-1}>Game not found</h1>
       <p style={{ margin: "1rem 0" }}>This game is not in the current catalog.</p>
       <a href="#/" style={{ color: "#6558d3", textDecoration: "underline" }}>Back to game catalog</a>
     </main>
@@ -160,6 +160,22 @@ function handleSkipToMain(event) {
   target.focus({ preventScroll: true });
 }
 
+function RouteFocusManager() {
+  const { pathname } = useLocation();
+  const previousPathRef = useRef(pathname);
+
+  useEffect(() => {
+    if (previousPathRef.current === pathname) return;
+    previousPathRef.current = pathname;
+    if (typeof document === "undefined") return;
+    const target = document.querySelector("[data-route-heading]")
+      || document.getElementById("main-content");
+    target?.focus?.({ preventScroll: true });
+  }, [pathname]);
+
+  return null;
+}
+
 export default function App() {
   // Forced to false for now as per user request to keep theme bright
   const [isDark, setIsDark] = useLocalStorage("gv_theme_dark", false);
@@ -174,6 +190,7 @@ export default function App() {
       <ThemeProvider theme={activeTheme}>
         <GlobalStyle />
         <HashRouter>
+          <RouteFocusManager />
           <SkipLink id="skip-to-main" href="#main-content" onClick={handleSkipToMain}>Skip to main content</SkipLink>
           <Navbar />
           <Routes>

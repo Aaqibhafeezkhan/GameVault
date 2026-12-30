@@ -151,7 +151,7 @@ export default function HomePage() {
       <SIntro>
         <SIntroCopy>
           <SEyebrow>YOUR ARCADE, YOUR WAY</SEyebrow>
-          <STitle>Pick a game. Make it count.</STitle>
+          <STitle data-route-heading tabIndex={-1}>Pick a game. Make it count.</STitle>
           <SSubtitle>Quick games, familiar classics, and small challenges whenever you want a break.</SSubtitle>
         </SIntroCopy>
         <SIntroCount>
