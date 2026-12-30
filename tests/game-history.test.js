@@ -81,6 +81,18 @@ test("CSV export escapes commas, quotes, and line breaks", () => {
   assert.equal(row("Two\rLines"), '"Two\rLines",1,2026-01-01 00:00:00\r\n');
 });
 
+
+test("CSV export neutralizes spreadsheet formula prefixes in game titles", () => {
+  const runs = [{ score: -1.5, completedAt: new Date(2026, 0, 1).getTime() }];
+  const row = (title) => recentRunsToCsv(title, runs).slice("Game,Score,Completed (local time)\r\n".length);
+  assert.equal(row("=1+1"), "'=1+1,-1.5,2026-01-01 00:00:00\r\n");
+  assert.equal(row("+SUM"), "'+SUM,-1.5,2026-01-01 00:00:00\r\n");
+  assert.equal(row("-CMD"), "'-CMD,-1.5,2026-01-01 00:00:00\r\n");
+  assert.equal(row("@SUM"), "'@SUM,-1.5,2026-01-01 00:00:00\r\n");
+  assert.equal(row(" \t=SUM"), "' \t=SUM,-1.5,2026-01-01 00:00:00\r\n");
+  assert.equal(row("Snake"), "Snake,-1.5,2026-01-01 00:00:00\r\n");
+});
+
 test("empty or unavailable history is not downloaded", (t) => {
   const createUrl = t.mock.method(URL, "createObjectURL", () => "blob:test");
   assert.equal(downloadRecentRuns("Snake", []), false);

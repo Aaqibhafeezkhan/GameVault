@@ -23,7 +23,10 @@ test("recent-runs view pauses the game, lists runs and clears them only after co
         return stored.get(name) ?? null;
       },
       setItem: (name, value) => stored.set(name, value),
-      removeItem: (name) => stored.delete(name),
+      removeItem(name) {
+        if (blocked) throw new Error("storage blocked");
+        stored.delete(name);
+      },
     },
   };
   const server = await createServer({
@@ -83,6 +86,12 @@ test("recent-runs view pauses the game, lists runs and clears them only after co
   press("Clear history");
   escape();
   assert.deepEqual(scores(), [80, 15], "Escape backs out of the confirmation");
+  blocked = true;
+  press("Clear history");
+  press("Yes, clear it");
+  assert.ok(stored.has(key), "blocked storage keeps the saved runs");
+  assert.match(text(), /Run history could not be cleared/);
+  blocked = false;
   press("Clear history");
   press("Yes, clear it");
   assert.equal(stored.has(key), false);
