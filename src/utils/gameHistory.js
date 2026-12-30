@@ -50,6 +50,11 @@ export function recordCompletedRun(title, score, storage) {
   return history;
 }
 
+function safeCsvText(value) {
+  const text = String(value);
+  return /^[\u0000-\u0020\uFEFF]*[=+\-@＝＋－＠]/u.test(text) ? "'" + text : text;
+}
+
 function csvField(value) {
   const text = String(value);
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
@@ -67,7 +72,7 @@ function csvDateTime(completedAt) {
 export function recentRunsToCsv(title, runs) {
   return [
     ["Game", "Score", "Completed (local time)"],
-    ...runs.map(({ score, completedAt }) => [title, score, csvDateTime(completedAt)]),
+    ...runs.map(({ score, completedAt }) => [safeCsvText(title), score, csvDateTime(completedAt)]),
   ].map((row) => `${row.map(csvField).join(",")}\r\n`).join("");
 }
 
