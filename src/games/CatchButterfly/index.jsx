@@ -5,6 +5,7 @@ import { useGameShell } from "../../components/GameShell/GameShell";
 import { useGameLoop } from "../../hooks/useGameLoop";
 import { getDecorativeFrame } from "../../utils/motion";
 import { useTimer } from "../../hooks/useTimer";
+import { getCanvasPoint, isWithinHitRadius } from "../../utils/canvasCoordinates";
 
 const CANVAS_WIDTH = 480;
 const CANVAS_HEIGHT = 480;
@@ -147,11 +148,16 @@ export default function CatchButterfly() {
       const canvas = canvasRef.current;
       if (!canvas) return;
       const rect = canvas.getBoundingClientRect();
-      const mx = e.clientX - rect.left,
-        my = e.clientY - rect.top;
+      const point = getCanvasPoint(e, {
+        left: rect.left + canvas.clientLeft,
+        top: rect.top + canvas.clientTop,
+        width: canvas.clientWidth,
+        height: canvas.clientHeight,
+      }, canvas.width, canvas.height);
+      if (!point) return;
       for (let i = butterfliesRef.current.length - 1; i >= 0; i--) {
         const bf = butterfliesRef.current[i];
-        if (Math.hypot(mx - bf.x, my - bf.y) < bf.radius + 6) {
+        if (isWithinHitRadius(point, bf, bf.radius + 6)) {
           butterfliesRef.current.splice(i, 1);
           scoreRef.current += 50;
           setScore(scoreRef.current);
@@ -181,10 +187,8 @@ export default function CatchButterfly() {
     if (!canvas) return;
     const onTouch = (e) => {
       e.preventDefault();
-      handleClick({
-        clientX: e.touches[0].clientX,
-        clientY: e.touches[0].clientY,
-      });
+      const touch = e.touches[0];
+      if (touch) handleClick(touch);
     };
     canvas.addEventListener("touchstart", onTouch, { passive: false });
     return () => canvas.removeEventListener("touchstart", onTouch);
@@ -247,6 +251,8 @@ const SDiffBtn = styled.button`
   }
 `;
 const SWrapper = styled.div`
+  width: 100%;
+  max-width: ${CANVAS_WIDTH}px;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -258,6 +264,12 @@ const STimer = styled.div`
   color: ${(p) => (p.$warn ? theme.colors.danger : theme.colors.textMuted)};
 `;
 const SCanvas = styled.canvas`
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: ${CANVAS_WIDTH}px;
+  height: auto;
+  aspect-ratio: 1 / 1;
   border: 1px solid ${theme.colors.border};
   border-radius: ${theme.radius.md};
   cursor: crosshair;
