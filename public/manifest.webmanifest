@@ -1,0 +1,30 @@
+{
+  "name": "GameVault — 54 Browser Games",
+  "short_name": "GameVault",
+  "description": "A collection of 54 browser-based arcade games built with React. Play Tetris, Snake, Sudoku, Pinball, and 50 more games instantly in your browser.",
+  "start_url": ".",
+  "scope": ".",
+  "display": "standalone",
+  "theme_color": "#6558d3",
+  "background_color": "#f7f8fc",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}
