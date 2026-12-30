@@ -57,6 +57,7 @@ const GameComponents = {
   "wheel-of-fortune": lazy(() => import("./games/WheelOfFortune")),
   "trivia-quiz": lazy(() => import("./games/TriviaQuiz")),
   minesweeper: lazy(() => import("./games/Minesweeper")),
+  nonogram: lazy(() => import("./games/Nonogram")),
   checkers: lazy(() => import("./games/Checkers")),
   "card-war": lazy(() => import("./games/CardWar")),
   "infinite-runner": lazy(() => import("./games/InfiniteRunner")),
