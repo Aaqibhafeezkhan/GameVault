@@ -45,7 +45,7 @@ test("recent activity filters real cards, composes with other controls, and rest
   const allSlugs = await cardSlugs(page);
   assert.ok(allSlugs.length > 3);
 
-  const recentSection = page.getByRole("region", { name: "Recently played games" });
+  const recentSection = page.getByRole("region", { name: "Continue playing" });
   assert.deepEqual(
     await recentSection.getByRole("link").evaluateAll((items) => items.map((item) => item.getAttribute("href").split("/").pop()).sort()),
     ["snake", "tetris", "wordle"],
