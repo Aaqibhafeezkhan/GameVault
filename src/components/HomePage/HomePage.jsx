@@ -10,6 +10,11 @@ import { pickRandomGame } from "./catalogRandom";
 import { filterGames, getDifficulties, RECENT_ACTIVITY_FILTERS } from "./catalogFilter";
 import { parseCatalogUrlState, serializeCatalogUrlState } from "./catalogUrlState.js";
 import ProgressBackup from "./ProgressBackup";
+import {
+  CONTINUE_PLAYING_LIMIT,
+  dismissContinuePlayingGame,
+  getContinuePlayingGames,
+} from "./continuePlaying.js";
 
 const CATEGORIES = [
   "All",
@@ -46,10 +51,8 @@ export default function HomePage() {
   const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
   const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
   const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
-  const recentGames = [...new Map((Array.isArray(recentlyPlayed) ? recentlyPlayed : [])
-    .map(item => gamesData.find(game => game.slug === item?.slug))
-    .filter(Boolean)
-    .map(game => [game.slug, game])).values()];
+  const recentGames = getContinuePlayingGames(gamesData, recentlyPlayed, Number.POSITIVE_INFINITY);
+  const shelfGames = recentGames.slice(0, CONTINUE_PLAYING_LIMIT);
   const recentSlugs = recentGames.map(game => game.slug);
   const matches = useMemo(
     () => filterGames(gamesData, {
@@ -252,10 +255,10 @@ export default function HomePage() {
         </SResultsActions>
       </SResultsBar>
 
-      {recentGames.length > 0 && (
-        <SRecentSection aria-label="Recently played games">
-          <SRecentHeader>
-            <SRecentHeading>Recently played</SRecentHeading>
+      <SRecentSection aria-label="Continue playing">
+        <SRecentHeader>
+          <SRecentHeading>Continue playing</SRecentHeading>
+          {recentGames.length > 0 && (
             <SClear
               type="button"
               aria-label="Clear recently played games"
@@ -263,10 +266,28 @@ export default function HomePage() {
             >
               Clear history
             </SClear>
-          </SRecentHeader>
-          <SRecentList>{recentGames.map(game => <SRecentLink key={game.slug} to={'/game/' + game.slug}>{game.title}</SRecentLink>)}</SRecentList>
-        </SRecentSection>
-      )}
+          )}
+        </SRecentHeader>
+        {shelfGames.length > 0 ? (
+          <SRecentList>
+            {shelfGames.map(game => (
+              <SRecentItem key={game.slug}>
+                <SRecentLink to={'/game/' + game.slug}>{game.title}</SRecentLink>
+                <SRecentDismiss
+                  type="button"
+                  aria-label={'Dismiss ' + game.title + ' from Continue playing'}
+                  title={'Dismiss ' + game.title + ' from Continue playing'}
+                  onClick={() => setRecentlyPlayed(previous => dismissContinuePlayingGame(previous, game.slug))}
+                >
+                  <span aria-hidden="true">×</span>
+                </SRecentDismiss>
+              </SRecentItem>
+            ))}
+          </SRecentList>
+        ) : (
+          <SRecentEmpty>Games you play will appear here, so you can jump back in.</SRecentEmpty>
+        )}
+      </SRecentSection>
 
       <SGrid>
         {filtered.map((game) => {
@@ -684,12 +705,22 @@ const SFavoriteButton = styled.button`
 const SRecentSection = styled.section`margin: 0 0 ${theme.space[4]}px;`;
 const SRecentHeader = styled.div`display: flex; align-items: center; justify-content: space-between; gap: ${theme.space[2]}px; margin-bottom: ${theme.space[2]}px;`;
 const SRecentHeading = styled.h2`font-family: ${theme.font.display}; font-size: 1rem; color: ${theme.colors.text};`;
-const SRecentList = styled.div`display: flex; gap: ${theme.space[2]}px; overflow-x: auto; padding-bottom: 4px;`;
-const SRecentLink = styled(Link)`
-  flex: 0 0 auto; padding: 8px 12px; border: 1px solid ${theme.colors.border}; border-radius: 999px;
-  background: ${theme.colors.surface}; color: ${theme.colors.textMuted}; font-size: .78rem;
-  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; }
+const SRecentList = styled.div`display: flex; flex-wrap: wrap; gap: ${theme.space[2]}px; padding-bottom: 4px;`;
+const SRecentItem = styled.span`
+  display: inline-flex; align-items: stretch; max-width: 100%;
+  border: 1px solid ${theme.colors.border}; border-radius: 999px;
+  background: ${theme.colors.surface};
 `;
+const SRecentLink = styled(Link)`
+  padding: 8px 4px 8px 12px; color: ${theme.colors.textMuted}; font-size: .78rem;
+  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; border-radius: 999px; }
+`;
+const SRecentDismiss = styled.button`
+  padding: 8px 10px 8px 4px; border: 0; background: none; cursor: pointer;
+  color: ${theme.colors.textMuted}; font-size: .9rem; line-height: 1;
+  &:focus-visible { outline: 2px solid ${theme.colors.accent}; outline-offset: 2px; border-radius: 999px; }
+`;
+const SRecentEmpty = styled.p`color: ${theme.colors.textMuted}; font-size: .82rem;`;
 
 const SCardTop = styled.div`
   /* Keeps the title and badge clear of the favorite button. */
