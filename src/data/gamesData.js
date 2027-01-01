@@ -456,4 +456,13 @@ export const gamesData = [
     difficulty: "Medium",
     description: "Jump and duck over obstacles in an endless desert.",
   },
+  {
+    slug: "nonogram",
+    addedAt: "2026-12-31",
+    title: "Nonogram",
+    category: "Puzzle",
+    difficulty: "Easy",
+    description: "Reveal three pixel-art pictures by solving row and column run-length clues.",
+    instructions: "Use the numbers beside each row and above each column to find consecutive filled cells, in that order. Tap or click a cell to cycle through unknown, filled, and marked empty. Use the arrow keys to move between cells and Enter or Space to cycle the focused cell. Marking empty cells is optional; all filled cells must match the puzzle to win.",
+  },
 ];

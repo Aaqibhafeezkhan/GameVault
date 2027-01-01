@@ -22,14 +22,15 @@ test("clearing recently played removes only gv_recent_games via keyboard", async
 
   await page.goto(server.resolvedUrls.local[0]);
 
-  const recentSection = page.getByRole("region", { name: "Recently played games" });
+  const recentSection = page.getByRole("region", { name: "Continue playing" });
   await recentSection.waitFor();
 
   const clearBtn = page.getByRole("button", { name: "Clear recently played games" });
   await clearBtn.focus();
   await page.keyboard.press("Enter");
 
-  await recentSection.waitFor({ state: "detached" });
+  // The shelf stays as an empty state after clearing.
+  await recentSection.getByText("Games you play will appear here, so you can jump back in.").waitFor();
 
   const storageState = await page.evaluate(() => ({
     recent: window.localStorage.getItem("gv_recent_games"),
