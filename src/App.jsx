@@ -57,6 +57,7 @@ const GameComponents = {
   "wheel-of-fortune": lazy(() => import("./games/WheelOfFortune")),
   "trivia-quiz": lazy(() => import("./games/TriviaQuiz")),
   minesweeper: lazy(() => import("./games/Minesweeper")),
+  nonogram: lazy(() => import("./games/Nonogram")),
   checkers: lazy(() => import("./games/Checkers")),
   "card-war": lazy(() => import("./games/CardWar")),
   "infinite-runner": lazy(() => import("./games/InfiniteRunner")),
@@ -83,7 +84,7 @@ export function GameRoute({ game }) {
   if (!Component) return <UnknownGameRoute />;
   return (
     <GameErrorBoundary key={game.slug} gameTitle={game.title}>
-      <GameShell title={game.title} instructions={game.instructions}>
+      <GameShell title={game.title} slug={game.slug} instructions={game.instructions}>
         <Suspense fallback={<SuspenseFallback />}>
           <Component />
         </Suspense>
