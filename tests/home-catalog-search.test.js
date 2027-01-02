@@ -121,5 +121,5 @@ test("HomePage delegates catalog filtering to filterGames", async () => {
     new URL("../src/components/HomePage/HomePage.jsx", import.meta.url),
     "utf8",
   );
-  assert.match(source, /filterGames\(gamesData,\s*\{\s*search,\s*category,\s*difficulty,\s*favoriteSlugs,\s*recentActivity,\s*recentSlugs\s*\}\)/);
+  assert.match(source, /filterGames\(gamesData,\s*\{\s*search,\s*category,\s*difficulty,\s*favoriteSlugs,\s*recentActivity,\s*recentSlugs,\s*playerMode,?\s*\}\)/);
 });

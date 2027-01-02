@@ -49,7 +49,7 @@ test("recent activity round-trips through shareable URL state and rejects invali
 
 test("HomePage passes recent activity to filtering and exposes a resettable control", async () => {
   const source = await readFile(new URL("../src/components/HomePage/HomePage.jsx", import.meta.url), "utf8");
-  assert.match(source, /filterGames\(gamesData,\s*\{\s*search,\s*category,\s*difficulty,\s*favoriteSlugs,\s*recentActivity,\s*recentSlugs\s*\}\)/);
+  assert.match(source, /filterGames\(gamesData,\s*\{\s*search,\s*category,\s*difficulty,\s*favoriteSlugs,\s*recentActivity,\s*recentSlugs,\s*playerMode,?\s*\}\)/);
   assert.match(source, /id="game-recent-activity"/);
   assert.match(source, /setRecentActivity\(urlState\.recentActivity\)/);
   assert.match(source, /recentActivity: RECENT_ACTIVITY_FILTERS\.ALL/);

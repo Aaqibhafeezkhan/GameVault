@@ -1,5 +1,5 @@
 import { SORT_MODES } from "./catalogSort.js";
-import { RECENT_ACTIVITY_FILTERS } from "./catalogFilter.js";
+import { PLAYER_MODES, RECENT_ACTIVITY_FILTERS } from "./catalogFilter.js";
 
 export const CATALOG_URL_PARAMS = {
   SEARCH: "search",
@@ -7,6 +7,7 @@ export const CATALOG_URL_PARAMS = {
   DIFFICULTY: "difficulty",
   SORT: "sort",
   RECENT: "recent",
+  PLAYERS: "players",
 };
 
 export const DEFAULT_CATALOG_URL_STATE = {
@@ -15,6 +16,7 @@ export const DEFAULT_CATALOG_URL_STATE = {
   difficulty: "All",
   sortMode: SORT_MODES.DEFAULT,
   recentActivity: RECENT_ACTIVITY_FILTERS.ALL,
+  playerMode: PLAYER_MODES.ALL,
 };
 
 function toSearchParams(input) {
@@ -69,12 +71,18 @@ export function parseCatalogUrlState(input, categories = [], difficulties = []) 
     ? rawRecent
     : DEFAULT_CATALOG_URL_STATE.recentActivity;
 
+  const rawPlayerMode = (params.get(CATALOG_URL_PARAMS.PLAYERS) ?? "").trim().toLowerCase();
+  const playerMode = Object.values(PLAYER_MODES).includes(rawPlayerMode)
+    ? rawPlayerMode
+    : DEFAULT_CATALOG_URL_STATE.playerMode;
+
   return {
     search: params.get(CATALOG_URL_PARAMS.SEARCH) ?? DEFAULT_CATALOG_URL_STATE.search,
     category,
     difficulty,
     sortMode,
     recentActivity,
+    playerMode,
   };
 }
 
@@ -129,6 +137,15 @@ export function serializeCatalogUrlState(state = {}, categories = [], baseParams
     params.set(CATALOG_URL_PARAMS.RECENT, recentActivity);
   } else {
     params.delete(CATALOG_URL_PARAMS.RECENT);
+  }
+
+  const playerMode = Object.values(PLAYER_MODES).includes(state.playerMode)
+    ? state.playerMode
+    : DEFAULT_CATALOG_URL_STATE.playerMode;
+  if (playerMode !== DEFAULT_CATALOG_URL_STATE.playerMode) {
+    params.set(CATALOG_URL_PARAMS.PLAYERS, playerMode);
+  } else {
+    params.delete(CATALOG_URL_PARAMS.PLAYERS);
   }
 
   return params;
