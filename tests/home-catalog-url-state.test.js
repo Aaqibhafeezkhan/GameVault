@@ -23,7 +23,7 @@ const DIFFICULTIES = ["All", "Easy", "Medium", "Hard"];
 test("parsing restores search, category, and sort mode from the URL", () => {
   assert.deepEqual(
     parseCatalogUrlState("?search=chess&category=Strategy&difficulty=Hard&sort=title", CATEGORIES, DIFFICULTIES),
-    { search: "chess", category: "Strategy", difficulty: "Hard", sortMode: SORT_MODES.TITLE, recentActivity: "all" },
+    { search: "chess", category: "Strategy", difficulty: "Hard", sortMode: SORT_MODES.TITLE, recentActivity: "all", playerMode: "all" },
   );
   assert.deepEqual(
     parseCatalogUrlState(
@@ -31,7 +31,7 @@ test("parsing restores search, category, and sort mode from the URL", () => {
       CATEGORIES,
       DIFFICULTIES,
     ),
-    { search: "word games", category: "Puzzle", difficulty: "Medium", sortMode: SORT_MODES.DIFFICULTY, recentActivity: "all" },
+    { search: "word games", category: "Puzzle", difficulty: "Medium", sortMode: SORT_MODES.DIFFICULTY, recentActivity: "all", playerMode: "all" },
   );
 });
 
@@ -45,7 +45,7 @@ test("parsing an empty or missing query returns the catalog defaults", () => {
 test("invalid category and sort values are ignored safely", () => {
   assert.deepEqual(
     parseCatalogUrlState("?search=chess&category=Nope&difficulty=expert&sort=sideways", CATEGORIES, DIFFICULTIES),
-    { search: "chess", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT, recentActivity: "all" },
+    { search: "chess", category: "All", difficulty: "All", sortMode: SORT_MODES.DEFAULT, recentActivity: "all", playerMode: "all" },
   );
   assert.deepEqual(
     parseCatalogUrlState("?category=&difficulty=&sort=", CATEGORIES, DIFFICULTIES),
@@ -83,6 +83,7 @@ test("serializing round-trips through parsing", () => {
     difficulty: "Medium",
     sortMode: SORT_MODES.RECENTLY_ADDED,
     recentActivity: "in-recent",
+    playerMode: "local-multiplayer",
   };
   const params = serializeCatalogUrlState(state, CATEGORIES, undefined, DIFFICULTIES);
   assert.deepEqual(parseCatalogUrlState(params, CATEGORIES, DIFFICULTIES), state);
@@ -146,7 +147,7 @@ test("HomePage restores catalog state from the URL and syncs changes back", asyn
 });
 
 test("personal best sort round-trips through the shareable URL without saving scores", () => {
-  const state = { search: "fruit", category: "Favorites", difficulty: "Easy", sortMode: "personal-best", recentActivity: "all" };
+  const state = { search: "fruit", category: "Favorites", difficulty: "Easy", sortMode: "personal-best", recentActivity: "all", playerMode: "all" };
   const params = serializeCatalogUrlState(state, CATEGORIES, undefined, DIFFICULTIES);
   assert.equal(params.get("sort"), "personal-best");
   assert.deepEqual(parseCatalogUrlState(params, CATEGORIES, DIFFICULTIES), state);

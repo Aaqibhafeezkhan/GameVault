@@ -5,6 +5,7 @@ export const gamesData = [
     title: "Tic-Tac-Toe",
     category: "Strategy",
     difficulty: "Easy",
+    playerModes: ["solo", "local-multiplayer"],
     description: "Classic 3x3 grid game against an unbeatable AI or a friend.",
     instructions: "Choose an empty square. Make three marks in a row, column or diagonal.",
   },
@@ -14,6 +15,7 @@ export const gamesData = [
     title: "Rock Paper Scissors",
     category: "Reflex",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Best of 5 rounds against the computer with reveal delay.",
   },
   {
@@ -22,6 +24,7 @@ export const gamesData = [
     title: "Snake",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Grid-based snake — eat food, grow longer, avoid your tail.",
     instructions: "Move with arrow keys or W, A, S and D. On touch screens, swipe the board or use the on-screen directional pad. Avoid walls and your own tail.",
   },
@@ -31,6 +34,7 @@ export const gamesData = [
     title: "Memory Game",
     category: "Puzzle",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Flip and match pairs in a timed concentration grid.",
     instructions: "Reveal two cards per turn. Matching pairs stay face up; mismatched cards turn back over. Find every pair.",
   },
@@ -40,6 +44,7 @@ export const gamesData = [
     title: "Whack-a-Mole",
     category: "Reflex",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Tap moles before they retreat into their holes.",
   },
   {
@@ -48,6 +53,7 @@ export const gamesData = [
     title: "Pong",
     category: "Arcade",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Classic paddle ball against an AI opponent.",
   },
   {
@@ -56,6 +62,7 @@ export const gamesData = [
     title: "Flappy Bird",
     category: "Arcade",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "Tap to flap through pipe gaps without crashing.",
   },
   {
@@ -64,6 +71,7 @@ export const gamesData = [
     title: "2048",
     category: "Puzzle",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Slide tiles to merge them and reach the 2048 tile.",
     instructions: "Use arrow keys or swipe the board. Equal adjacent tiles merge once per move. Reach the 2048 tile.",
   },
@@ -73,6 +81,7 @@ export const gamesData = [
     title: "Breakout",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Break all bricks with a bouncing ball and paddle.",
   },
   {
@@ -81,6 +90,7 @@ export const gamesData = [
     title: "Simon Says",
     category: "Reflex",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Repeat the growing color sequence without mistakes.",
   },
   {
@@ -89,6 +99,7 @@ export const gamesData = [
     title: "Hangman",
     category: "Word",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Guess the word letter by letter before the hangman is drawn.",
   },
   {
@@ -97,6 +108,7 @@ export const gamesData = [
     title: "Quiz Game",
     category: "Word",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Timed multiple choice trivia — score points with speed.",
   },
   {
@@ -105,6 +117,7 @@ export const gamesData = [
     title: "Platform Jumper",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description:
       "Jump between procedurally generated platforms and climb high.",
   },
@@ -114,6 +127,7 @@ export const gamesData = [
     title: "Catch Falling Objects",
     category: "Arcade",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description:
       "Catch falling fruit with a basket before they hit the ground.",
   },
@@ -123,6 +137,7 @@ export const gamesData = [
     title: "Maze Game",
     category: "Puzzle",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "Navigate a DFS-generated maze from start to exit.",
   },
   {
@@ -131,6 +146,7 @@ export const gamesData = [
     title: "Space Invaders",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description:
       "Shoot waves of descending alien invaders before they reach you.",
   },
@@ -140,6 +156,7 @@ export const gamesData = [
     title: "Tetris",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Stack and clear falling tetrominoes to score points.",
   },
   {
@@ -148,6 +165,7 @@ export const gamesData = [
     title: "Guess the Number",
     category: "Puzzle",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Find the hidden number using high / low hints.",
   },
   {
@@ -156,6 +174,7 @@ export const gamesData = [
     title: "Balloon Pop",
     category: "Arcade",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Pop floating balloons before they drift away.",
   },
   {
@@ -164,6 +183,7 @@ export const gamesData = [
     title: "Color Matching",
     category: "Reflex",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Match the target color from a set of similar swatches.",
   },
   {
@@ -172,6 +192,7 @@ export const gamesData = [
     title: "Sliding Puzzle",
     category: "Puzzle",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description:
       "Rearrange numbered tiles into order with a single empty space.",
   },
@@ -181,6 +202,7 @@ export const gamesData = [
     title: "Reaction Time Test",
     category: "Reflex",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Click as fast as possible when the screen changes color.",
   },
   {
@@ -189,6 +211,7 @@ export const gamesData = [
     title: "Word Search",
     category: "Word",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Find hidden words in a letter grid in every direction.",
   },
   {
@@ -197,6 +220,7 @@ export const gamesData = [
     title: "Sudoku",
     category: "Puzzle",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description:
       "Fill the 9x9 grid with no repeating numbers in any row, column, or box.",
   },
@@ -206,6 +230,7 @@ export const gamesData = [
     title: "Connect 4",
     category: "Strategy",
     difficulty: "Medium",
+    playerModes: ["solo", "local-multiplayer"],
     description: "Drop pieces to align four in a row before your opponent.",
   },
   {
@@ -214,6 +239,7 @@ export const gamesData = [
     title: "Lights Out",
     category: "Puzzle",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Toggle cells to turn all the lights off.",
   },
   {
@@ -222,6 +248,7 @@ export const gamesData = [
     title: "Typing Speed Test",
     category: "Word",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Type a passage as fast and accurately as possible.",
   },
   {
@@ -230,6 +257,7 @@ export const gamesData = [
     title: "Asteroids",
     category: "Arcade",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "Shoot and split asteroids in classic vector space.",
   },
   {
@@ -238,6 +266,7 @@ export const gamesData = [
     title: "Racing Game",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Dodge AI cars in a top-down scrolling racer.",
   },
   {
@@ -246,6 +275,7 @@ export const gamesData = [
     title: "Match 3",
     category: "Puzzle",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Swap gems to match three or more and clear the board.",
   },
   {
@@ -254,6 +284,7 @@ export const gamesData = [
     title: "RPS Lizard Spock",
     category: "Strategy",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description:
       "Extended five-option Rock Paper Scissors variant from The Big Bang Theory.",
   },
@@ -263,6 +294,7 @@ export const gamesData = [
     title: "Number Memory",
     category: "Reflex",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description:
       "Memorize and recall flashed digit sequences of increasing length.",
   },
@@ -272,6 +304,7 @@ export const gamesData = [
     title: "Pinball",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Use flippers to keep the ball in play and hit bumpers.",
   },
   {
@@ -280,6 +313,7 @@ export const gamesData = [
     title: "Spelling Bee",
     category: "Word",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description:
       "Type the correct spelling of spoken words using Web Speech API.",
   },
@@ -289,6 +323,7 @@ export const gamesData = [
     title: "Shape Shooter",
     category: "Reflex",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Click shapes before they shrink and disappear.",
   },
   {
@@ -297,6 +332,7 @@ export const gamesData = [
     title: "Word Scramble",
     category: "Word",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Unscramble the letters to reveal the hidden word.",
   },
   {
@@ -305,6 +341,7 @@ export const gamesData = [
     title: "Virtual Pet",
     category: "Arcade",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description:
       "Keep your pet fed, happy, and rested — state saves between sessions.",
   },
@@ -314,6 +351,7 @@ export const gamesData = [
     title: "Frogger",
     category: "Arcade",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "Cross roads and rivers without getting hit or falling in.",
   },
   {
@@ -322,6 +360,7 @@ export const gamesData = [
     title: "Helicopter Game",
     category: "Arcade",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "Hold to ascend, release to descend through a narrowing cave.",
   },
   {
@@ -330,6 +369,7 @@ export const gamesData = [
     title: "Bingo",
     category: "Card",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Match drawn numbers on your bingo card and call BINGO!",
   },
   {
@@ -338,6 +378,7 @@ export const gamesData = [
     title: "Wheel of Fortune",
     category: "Word",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Spin the wheel and guess letters to solve the hidden phrase.",
   },
   {
@@ -346,6 +387,7 @@ export const gamesData = [
     title: "Trivia Quiz",
     category: "Word",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description:
       "Answer category-based multiple choice questions against the clock.",
   },
@@ -355,6 +397,7 @@ export const gamesData = [
     title: "Minesweeper",
     category: "Puzzle",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "Reveal safe cells without triggering a hidden mine.",
     instructions: "Reveal safe cells. Numbers show adjacent mines. Move with arrow keys. Enter or Space activates a cell using the current mode. Press F or right-click to flag or unflag. The first reveal is protected.",
   },
@@ -364,6 +407,7 @@ export const gamesData = [
     title: "Checkers",
     category: "Strategy",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Capture all opponent pieces using jumps and king promotions.",
   },
   {
@@ -372,6 +416,7 @@ export const gamesData = [
     title: "Card War",
     category: "Card",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Flip the top card — highest card wins the round.",
   },
   {
@@ -380,6 +425,7 @@ export const gamesData = [
     title: "Infinite Runner",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Jump and duck through an endless procedural obstacle course.",
   },
   {
@@ -388,6 +434,7 @@ export const gamesData = [
     title: "Bouncing Ball",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Guide a physics ball through obstacles to the target zone.",
   },
   {
@@ -396,6 +443,7 @@ export const gamesData = [
     title: "Catch the Butterfly",
     category: "Reflex",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description:
       "Click butterflies flying in curved bezier paths across the screen.",
   },
@@ -405,6 +453,7 @@ export const gamesData = [
     title: "Number Sequence",
     category: "Puzzle",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description:
       "Identify the missing number in arithmetic, geometric, and complex patterns.",
   },
@@ -414,6 +463,7 @@ export const gamesData = [
     title: "Word Search Advanced",
     category: "Word",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "An advanced word search with longer words and hidden paths.",
   },
   {
@@ -422,6 +472,7 @@ export const gamesData = [
     title: "Simon Color Extended",
     category: "Reflex",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "Extended Simon Says with 6 colors and no replay allowed.",
   },
   {
@@ -430,6 +481,7 @@ export const gamesData = [
     title: "Blackjack",
     category: "Card",
     difficulty: "Hard",
+    playerModes: ["solo"],
     description: "Play against the dealer to reach 21 without busting.",
   },
   {
@@ -438,6 +490,7 @@ export const gamesData = [
     title: "Math Challenge",
     category: "Puzzle",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Solve quick arithmetic problems against the clock.",
   },
   {
@@ -446,6 +499,7 @@ export const gamesData = [
     title: "Wordle Clone",
     category: "Word",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Guess the hidden 5-letter word in 6 attempts or less.",
   },
   {
@@ -454,6 +508,7 @@ export const gamesData = [
     title: "Dino Run",
     category: "Arcade",
     difficulty: "Medium",
+    playerModes: ["solo"],
     description: "Jump and duck over obstacles in an endless desert.",
   },
   {
@@ -462,6 +517,7 @@ export const gamesData = [
     title: "Nonogram",
     category: "Puzzle",
     difficulty: "Easy",
+    playerModes: ["solo"],
     description: "Reveal three pixel-art pictures by solving row and column run-length clues.",
     instructions: "Use the numbers beside each row and above each column to find consecutive filled cells, in that order. Tap or click a cell to cycle through unknown, filled, and marked empty. Use the arrow keys to move between cells and Enter or Space to cycle the focused cell. Marking empty cells is optional; all filled cells must match the puzzle to win.",
   },

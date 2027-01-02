@@ -1,5 +1,24 @@
 import { DIFFICULTY_ORDER } from "./catalogSort.js";
 
+export const PLAYER_MODES = {
+  ALL: "all",
+  SOLO: "solo",
+  LOCAL_MULTIPLAYER: "local-multiplayer",
+};
+
+const KNOWN_PLAYER_MODES = [PLAYER_MODES.SOLO, PLAYER_MODES.LOCAL_MULTIPLAYER];
+
+/**
+ * The known player modes declared by a game, or null when its metadata is
+ * missing or invalid. Unknown metadata must never hide a game, so callers
+ * treat null as "visible under every player-mode filter".
+ */
+export function getPlayerModes(game) {
+  if (!Array.isArray(game?.playerModes)) return null;
+  const modes = game.playerModes.filter((mode) => KNOWN_PLAYER_MODES.includes(mode));
+  return modes.length ? modes : null;
+}
+
 export const RECENT_ACTIVITY_FILTERS = {
   ALL: "all",
   IN_RECENT: "in-recent",
@@ -14,13 +33,15 @@ export function getDifficulties(games) {
 }
 
 /**
- * Filter `games` by category (or Favorites), difficulty, recent activity, and
- * case-insensitive search. `recentSlugs` is the validated recent-games list;
- * games missing from it are only classified as "not in recent games".
+ * Filter `games` by category (or Favorites), difficulty, player mode,
+ * recent activity, and case-insensitive search. `recentSlugs` is the
+ * validated recent-games list; games missing from it are only classified
+ * as "not in recent games". Games with unknown player-mode metadata stay
+ * visible under every player-mode filter.
  */
 export function filterGames(
   games,
-  { search = "", category = "All", difficulty = "All", favoriteSlugs = [], recentActivity = RECENT_ACTIVITY_FILTERS.ALL, recentSlugs = [] } = {},
+  { search = "", category = "All", difficulty = "All", favoriteSlugs = [], recentActivity = RECENT_ACTIVITY_FILTERS.ALL, recentSlugs = [], playerMode = PLAYER_MODES.ALL } = {},
 ) {
   const query = String(search ?? "").trim().toLowerCase();
   const favSet = new Set(Array.isArray(favoriteSlugs) ? favoriteSlugs : []);
@@ -32,6 +53,10 @@ export function filterGames(
       (category === "Favorites" ? favSet.has(g.slug) : g.category === category);
     if (!matchCat) return false;
     if (difficulty !== "All" && g.difficulty !== difficulty) return false;
+    if (KNOWN_PLAYER_MODES.includes(playerMode)) {
+      const modes = getPlayerModes(g);
+      if (modes && !modes.includes(playerMode)) return false;
+    }
     if (recentActivity === RECENT_ACTIVITY_FILTERS.IN_RECENT && !recentSet.has(g.slug)) return false;
     if (recentActivity === RECENT_ACTIVITY_FILTERS.NOT_IN_RECENT && recentSet.has(g.slug)) return false;
     if (!query) return true;
