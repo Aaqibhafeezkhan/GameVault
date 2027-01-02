@@ -10,6 +10,7 @@ import { pickRandomGame } from "./catalogRandom";
 import { filterGames, getDifficulties, RECENT_ACTIVITY_FILTERS } from "./catalogFilter";
 import { parseCatalogUrlState, serializeCatalogUrlState } from "./catalogUrlState.js";
 import ProgressBackup from "./ProgressBackup";
+import { FAVORITES_STORAGE_KEY, normalizeFavoriteSlugs, toggleFavoriteSlug } from "../../utils/favorites";
 import {
   CONTINUE_PLAYING_LIMIT,
   dismissContinuePlayingGame,
@@ -48,9 +49,9 @@ export default function HomePage() {
   const [difficulty, setDifficulty] = useState(initialUrlState.difficulty);
   const [sortMode, setSortMode] = useState(initialUrlState.sortMode);
   const [recentActivity, setRecentActivity] = useState(initialUrlState.recentActivity);
-  const [favorites, setFavorites] = useLocalStorage("gv_favorite_games", []);
+  const [favorites, setFavorites] = useLocalStorage(FAVORITES_STORAGE_KEY, []);
   const [recentlyPlayed, setRecentlyPlayed] = useLocalStorage("gv_recent_games", []);
-  const favoriteSlugs = Array.isArray(favorites) ? favorites : [];
+  const favoriteSlugs = normalizeFavoriteSlugs(favorites, gamesData);
   const recentGames = getContinuePlayingGames(gamesData, recentlyPlayed, Number.POSITIVE_INFINITY);
   const shelfGames = recentGames.slice(0, CONTINUE_PLAYING_LIMIT);
   const recentSlugs = recentGames.map(game => game.slug);
@@ -312,10 +313,7 @@ export default function HomePage() {
               <SFavoriteButton type="button"
                 aria-label={isFavorite ? 'Remove ' + game.title + ' from favorites' : 'Add ' + game.title + ' to favorites'}
                 aria-pressed={isFavorite}
-                onClick={() => setFavorites(previous => {
-                  const current = Array.isArray(previous) ? previous : [];
-                  return current.includes(game.slug) ? current.filter(slug => slug !== game.slug) : [...current, game.slug];
-                })}
+                onClick={() => setFavorites(previous => toggleFavoriteSlug(previous, game.slug, gamesData))}
               >{isFavorite ? '★' : '☆'}</SFavoriteButton>
             </SCard>);
         })}

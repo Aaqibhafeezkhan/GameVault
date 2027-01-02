@@ -4,6 +4,8 @@ import styled from "styled-components";
 import { theme } from "../../styles/theme";
 import { useLocalStorage } from "../../hooks/useLocalStorage";
 import { getStoredBest, recordBestScore, resetBestScore as resetStoredBest } from "../../utils/bestScore";
+import { FAVORITES_STORAGE_KEY, isFavoriteGame, toggleFavoriteSlug } from "../../utils/favorites";
+import { gamesData } from "../../data/gamesData";
 import { DEFAULT_VOLUME, normalizeVolume } from "../../utils/volume";
 import { getAudioContextClass } from "../../utils/webAudio";
 import { clearRecentRuns, downloadRecentRuns, getRecentRuns, recordCompletedRun } from "../../utils/gameHistory";
@@ -47,7 +49,7 @@ function currentHistoryIndex() {
   return typeof index === "number" ? index : null;
 }
 
-export default function GameShell({ title, children, instructions }) {
+export default function GameShell({ title, slug, children, instructions }) {
   const [score, setScore] = useState(0);
   const [round, setRound] = useState(0);
   const latestScoreRef = useRef(0);
@@ -69,6 +71,8 @@ export default function GameShell({ title, children, instructions }) {
   const reportAudioUnavailable = useCallback(() => setAudioAvailable(false), []);
   const [pauseOnFocusLoss, setPauseOnFocusLoss] = useLocalStorage("gv_pause_on_focus_loss", true);
   const [highContrast, setHighContrast] = useLocalStorage("gv_high_contrast", false);
+  const [favorites, setFavorites] = useLocalStorage(FAVORITES_STORAGE_KEY, []);
+  const isFavorite = slug ? isFavoriteGame(favorites, slug, gamesData) : false;
   const [confirmExitOpen, setConfirmExitOpen] = useState(false);
   const shellRef = useRef(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -498,6 +502,17 @@ export default function GameShell({ title, children, instructions }) {
               >
                 ↺
               </SIconBtn>
+              {slug && (
+                <SIconBtn
+                  type="button"
+                  title={isFavorite ? 'Remove ' + title + ' from favorites' : 'Add ' + title + ' to favorites'}
+                  aria-label={isFavorite ? 'Remove ' + title + ' from favorites' : 'Add ' + title + ' to favorites'}
+                  aria-pressed={isFavorite}
+                  onClick={() => setFavorites(previous => toggleFavoriteSlug(previous, slug, gamesData))}
+                >
+                  <span aria-hidden="true">{isFavorite ? '★' : '☆'}</span>
+                </SIconBtn>
+              )}
               <SBackBtn as={Link} to="/" aria-label="Back to games">
                 ← Games
               </SBackBtn>

@@ -84,7 +84,7 @@ export function GameRoute({ game }) {
   if (!Component) return <UnknownGameRoute />;
   return (
     <GameErrorBoundary key={game.slug} gameTitle={game.title}>
-      <GameShell title={game.title} instructions={game.instructions}>
+      <GameShell title={game.title} slug={game.slug} instructions={game.instructions}>
         <Suspense fallback={<SuspenseFallback />}>
           <Component />
         </Suspense>
